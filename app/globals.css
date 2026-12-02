@@ -1,0 +1,288 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #002424;
+  --color-primary-container: #0c3b3a;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #7aa5a3;
+  --color-primary-fixed: #beebe9;
+  --color-primary-fixed-dim: #a3cfcd;
+  --color-on-primary-fixed: #00201f;
+  --color-on-primary-fixed-variant: #224d4c;
+
+  --color-secondary: #006c50;
+  --color-secondary-container: #59fdc6;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #007355;
+  --color-secondary-fixed: #59fdc6;
+  --color-secondary-fixed-dim: #2fe0ab;
+  --color-on-secondary-fixed: #002116;
+  --color-on-secondary-fixed-variant: #00513b;
+
+  --color-tertiary: #00241f;
+  --color-tertiary-container: #003c34;
+  --color-on-tertiary: #ffffff;
+  --color-on-tertiary-container: #00b19d;
+  --color-tertiary-fixed: #6ef9e2;
+  --color-tertiary-fixed-dim: #4ddcc6;
+  --color-on-tertiary-fixed: #00201b;
+  --color-on-tertiary-fixed-variant: #005047;
+
+  --color-surface: #f7faf9;
+  --color-surface-dim: #d7dbda;
+  --color-surface-bright: #f7faf9;
+  --color-surface-variant: #e0e3e2;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f1f4f3;
+  --color-surface-container: #ebeeed;
+  --color-surface-container-high: #e6e9e8;
+  --color-surface-container-highest: #e0e3e2;
+  --color-on-surface: #181c1c;
+  --color-on-surface-variant: #404848;
+
+  --color-outline: #717978;
+  --color-outline-variant: #c0c8c7;
+
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #93000a;
+
+  --spacing-space-xs: 0.25rem;
+  --spacing-space-sm: 0.5rem;
+  --spacing-space-md: 1rem;
+  --spacing-space-lg: 1.5rem;
+  --spacing-space-xl: 2.25rem;
+  --spacing-gutter: 1.5rem;
+  --spacing-margin: 2.5rem;
+
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ==========================================================================
+   Motion System — GPU-accelerated (transform & opacity only, 150ms-300ms)
+   ========================================================================== */
+
+:root {
+  --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes skeletonSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes skeletonPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-enter {
+  animation: fadeSlideUp 220ms var(--ease-snappy) both;
+}
+
+.animate-modal-in {
+  animation: modalPopIn 220ms var(--ease-snappy) both;
+}
+
+.animate-popover-in {
+  animation: popoverIn 180ms var(--ease-snappy) both;
+}
+
+.animate-backdrop-in {
+  animation: backdropFadeIn 200ms ease-out both;
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 240ms var(--ease-snappy) both;
+}
+
+.animate-toast-in {
+  animation: modalPopIn 220ms var(--ease-snappy) both;
+}
+
+/* Tactile press micro-interaction using GPU transform only */
+.press-scale {
+  transition:
+    transform 150ms var(--ease-snappy),
+    opacity 150ms ease-out,
+    background-color 180ms ease-out,
+    color 180ms ease-out,
+    border-color 180ms ease-out;
+}
+
+.press-scale:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Hardware-accelerated skeleton shimmer placeholder (transform + opacity only) */
+.skeleton-box {
+  position: relative;
+  overflow: hidden;
+  background-color: #e6e9e8;
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}
+
+.skeleton-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: skeletonSweep 1.35s var(--ease-snappy) infinite;
+}
+
+.skeleton-box-dark {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.12);
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}
+
+.skeleton-box-dark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(89, 253, 198, 0.2) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: skeletonSweep 1.35s var(--ease-snappy) infinite;
+}
+
+/* Accessibility: respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .skeleton-box::after,
+  .skeleton-box-dark::after {
+    display: none;
+  }
+
+  .press-scale:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Material Symbols Outlined settings */
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined", sans-serif;
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+.material-symbols-outlined.fill {
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+/* Global scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c0c8c7;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #717978;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    overflow-x: hidden;
+  }
+}
