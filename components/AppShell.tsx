@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import AddMedicationModal from "./AddMedicationModal";
+import DoseReminderManager from "./DoseReminderManager";
 import { ToastBanner } from "./MotionUI";
 
 interface AppShellProps {
@@ -81,6 +82,8 @@ export default function AppShell({
         onClose={() => setIsModalOpen(false)}
         onAdd={handleAddMedication}
       />
+
+      <DoseReminderManager />
 
       <ToastBanner
         message={addedToast}
