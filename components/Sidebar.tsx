@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { label: "Dashboard", href: "/", icon: "grid_view" },
   { label: "Today's Schedule", href: "/schedule", icon: "calendar_today" },
   { label: "My Medications", href: "/medications", icon: "medication" },
+  { label: "Treatment History", href: "/history", icon: "history_edu" },
   { label: "Refill Alerts", href: "/refills", icon: "notifications_active", badge: "2", badgeColor: "bg-error-container text-on-error-container" },
   { label: "Adherence Reports", href: "/adherence", icon: "monitoring" },
   { label: "AI Assistant", href: "/assistant", icon: "neurology", badge: "AI", badgeColor: "bg-secondary-container text-on-secondary-container" },
@@ -36,6 +37,10 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
     router.push("/login");
     router.refresh();
   };
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   const matchedItem = NAV_ITEMS.find((item) =>
     item.href === "/"
@@ -72,7 +77,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
 
   return (
     <>
-      {/* Mobile Top Bar with Hamburger */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-primary text-on-primary z-50 flex items-center justify-between px-4 shadow-md">
         <Link href="/" className="flex items-center gap-2.5 press-scale group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-secondary-fixed to-[#38e5b0] flex items-center justify-center text-primary shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105">
@@ -93,7 +97,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
         </button>
       </div>
 
-      {/* Mobile Backdrop */}
       <div
         onClick={() => setMobileOpen(false)}
         aria-hidden={!mobileOpen}
@@ -101,7 +104,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
           }`}
       />
 
-      {/* Sidebar Aside */}
       <aside
         className={`fixed top-0 bottom-0 left-0 w-72 bg-primary text-on-primary z-50 flex flex-col justify-between p-4 shadow-lg transition-[transform,opacity] duration-[240ms] ease-out lg:translate-x-0 lg:opacity-100 lg:pointer-events-auto ${mobileOpen
           ? "max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
@@ -109,7 +111,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
           }`}
       >
         <div className="flex flex-col gap-6">
-          {/* Logo & Header */}
           <div className="flex items-center justify-between px-2 pt-2">
             <Link href="/" className="flex items-center gap-3 group press-scale">
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-secondary-fixed to-[#38e5b0] flex items-center justify-center text-primary shadow-md transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105">
@@ -129,7 +130,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
             </Link>
           </div>
 
-          {/* Active Dose Pulse Capsule */}
           <div className="px-1">
             <div className="p-3 rounded-2xl bg-primary-container/80 border border-white/5 flex items-center gap-3">
               <div className="relative flex items-center justify-center">
@@ -143,7 +143,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
             </div>
           </div>
 
-          {/* Navigation Links */}
           <nav className="relative flex flex-col gap-1" aria-label="Main navigation">
             {indicatorStyle && (
               <div
@@ -167,7 +166,9 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
                   }}
                   href={item.href}
                   onClick={() => {
-                    setPendingHref(item.href);
+                    if (item.href !== pathname) {
+                      setPendingHref(item.href);
+                    }
                     setMobileOpen(false);
                   }}
                   aria-current={isActive ? "page" : undefined}
@@ -193,7 +194,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
           </nav>
         </div>
 
-        {/* User Profile & Sign Out Footer */}
         <div className="pt-4 border-t border-white/10 flex flex-col gap-2">
           <div className="p-2.5 rounded-2xl bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors duration-200">
             <div className="flex items-center gap-3 min-w-0">

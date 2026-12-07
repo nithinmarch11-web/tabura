@@ -15,6 +15,13 @@ export interface AddMedicationInput {
   stockCount?: number;
   lowStockAlert?: number;
   isCritical?: boolean;
+  condition?: string | null;
+}
+
+export interface ArchiveCourseInput {
+  medicationId: string;
+  condition?: string;
+  outcomeNotes?: string;
 }
 
 export interface LogDoseInput {
@@ -43,6 +50,7 @@ async function requireUserId(): Promise<string> {
 function revalidateMedicationPaths() {
   revalidatePath("/");
   revalidatePath("/medications");
+  revalidatePath("/history");
   revalidatePath("/schedule");
   revalidatePath("/adherence");
   revalidatePath("/refills");
@@ -99,6 +107,7 @@ function parseAddMedicationInput(input: AddMedicationInput | FormData): AddMedic
     stockCount: stockRaw !== null && stockRaw !== "" ? Number(stockRaw) : undefined,
     lowStockAlert: alertRaw !== null && alertRaw !== "" ? Number(alertRaw) : undefined,
     isCritical: criticalRaw === "true" || criticalRaw === "on",
+    condition: input.get("condition") ? String(input.get("condition")) : null,
   };
 }
 
@@ -118,9 +127,6 @@ function parseDate(value: Date | string | undefined | null): Date | undefined {
   return date;
 }
 
-/**
- * Fetches all medications belonging to the authenticated user along with recent dose logs and refills.
- */
 export async function getMedications() {
   const userId = await requireUserId();
 
@@ -138,9 +144,6 @@ export async function getMedications() {
   });
 }
 
-/**
- * Creates a new medication for the authenticated user and revalidates dependent routes.
- */
 export async function addMedication(input: AddMedicationInput | FormData) {
   const userId = await requireUserId();
   const data = parseAddMedicationInput(input);
@@ -164,6 +167,8 @@ export async function addMedication(input: AddMedicationInput | FormData) {
       stockCount: parseNonNegativeInt(data.stockCount, 30),
       lowStockAlert: parseNonNegativeInt(data.lowStockAlert, 5),
       isCritical: Boolean(data.isCritical),
+      status: "ACTIVE",
+      condition: data.condition?.trim() || null,
     },
   });
 
@@ -171,9 +176,62 @@ export async function addMedication(input: AddMedicationInput | FormData) {
   return medication;
 }
 
-/**
- * Deletes a medication owned by the authenticated user and revalidates dependent routes.
- */
+export async function archiveMedicationCourse(input: ArchiveCourseInput) {
+  const userId = await requireUserId();
+  const id = input.medicationId.trim();
+
+  if (!id) {
+    throw new Error("Medication ID is required.");
+  }
+
+  const existing = await prisma.medication.findFirst({
+    where: { id, userId },
+    select: { id: true, condition: true },
+  });
+
+  if (!existing) {
+    throw new Error("Medication not found.");
+  }
+
+  const updated = await prisma.medication.update({
+    where: { id: existing.id },
+    data: {
+      status: "COMPLETED",
+      condition: input.condition?.trim() || existing.condition || null,
+      outcomeNotes: input.outcomeNotes?.trim() || null,
+      endedAt: new Date(),
+    },
+  });
+
+  revalidateMedicationPaths();
+  return updated;
+}
+
+export async function reactivateMedicationCourse(medicationId: string) {
+  const userId = await requireUserId();
+  const id = medicationId.trim();
+
+  const existing = await prisma.medication.findFirst({
+    where: { id, userId },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    throw new Error("Medication not found.");
+  }
+
+  const updated = await prisma.medication.update({
+    where: { id: existing.id },
+    data: {
+      status: "ACTIVE",
+      endedAt: null,
+    },
+  });
+
+  revalidateMedicationPaths();
+  return updated;
+}
+
 export async function deleteMedication(medicationId: string) {
   const userId = await requireUserId();
   const id = medicationId.trim();
@@ -199,9 +257,6 @@ export async function deleteMedication(medicationId: string) {
   return { success: true, id: existing.id };
 }
 
-/**
- * Creates or updates a DoseLog entry and decrements Medication stockCount when marked as TAKEN.
- */
 export async function logDose(input: LogDoseInput) {
   const userId = await requireUserId();
   const status: DoseStatus = input.status ?? "TAKEN";
@@ -227,12 +282,12 @@ export async function logDose(input: LogDoseInput) {
 
     const existingLog = input.doseLogId
       ? await tx.doseLog.findFirst({
-          where: { id: input.doseLogId, userId, medicationId: medication.id },
-        })
+        where: { id: input.doseLogId, userId, medicationId: medication.id },
+      })
       : scheduledDate
         ? await tx.doseLog.findFirst({
-            where: { userId, medicationId: medication.id, scheduledAt: scheduledDate },
-          })
+          where: { userId, medicationId: medication.id, scheduledAt: scheduledDate },
+        })
         : null;
 
     if (input.doseLogId && !existingLog) {
@@ -241,22 +296,22 @@ export async function logDose(input: LogDoseInput) {
 
     const doseLog = existingLog
       ? await tx.doseLog.update({
-          where: { id: existingLog.id },
-          data: {
-            status,
-            takenAt: status === "TAKEN" ? takenDate : null,
-            ...(scheduledDate ? { scheduledAt: scheduledDate } : {}),
-          },
-        })
+        where: { id: existingLog.id },
+        data: {
+          status,
+          takenAt: status === "TAKEN" ? takenDate : null,
+          ...(scheduledDate ? { scheduledAt: scheduledDate } : {}),
+        },
+      })
       : await tx.doseLog.create({
-          data: {
-            userId,
-            medicationId: medication.id,
-            scheduledAt: scheduledDate ?? new Date(),
-            takenAt: status === "TAKEN" ? takenDate : null,
-            status,
-          },
-        });
+        data: {
+          userId,
+          medicationId: medication.id,
+          scheduledAt: scheduledDate ?? new Date(),
+          takenAt: status === "TAKEN" ? takenDate : null,
+          status,
+        },
+      });
 
     const shouldDecrement =
       status === "TAKEN" &&
@@ -265,9 +320,9 @@ export async function logDose(input: LogDoseInput) {
 
     const updatedMedication = shouldDecrement
       ? await tx.medication.update({
-          where: { id: medication.id },
-          data: { stockCount: { decrement: 1 } },
-        })
+        where: { id: medication.id },
+        data: { stockCount: { decrement: 1 } },
+      })
       : medication;
 
     return { doseLog, medication: updatedMedication };

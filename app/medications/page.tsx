@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import AddMedicationModal from "@/components/AddMedicationModal";
 import { ActionButton, SegmentedTabs, ToastBanner } from "@/components/MotionUI";
 import {
+  archiveMedicationCourse,
   deleteMedication,
   getMedications,
   logDose,
@@ -129,6 +131,7 @@ function mapMedication(med: DbMedication): MedicationView {
 
 export default function MedicationsPage() {
   const [medications, setMedications] = useState<MedicationView[]>([]);
+  const [archivedCount, setArchivedCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -138,6 +141,10 @@ export default function MedicationsPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [loggingId, setLoggingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isArchivingId, setIsArchivingId] = useState<string | null>(null);
+  const [showArchiveForm, setShowArchiveForm] = useState(false);
+  const [archiveCondition, setArchiveCondition] = useState("");
+  const [archiveNotes, setArchiveNotes] = useState("");
   const [loggedDoses, setLoggedDoses] = useState<Record<string, boolean>>({});
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -147,7 +154,9 @@ export default function MedicationsPage() {
   }, []);
 
   const applyMedicationRows = useCallback((rows: DbMedication[]) => {
-    const mapped = rows.map(mapMedication);
+    const activeRows = rows.filter((r) => (r.status ?? "ACTIVE") !== "COMPLETED");
+    setArchivedCount(rows.length - activeRows.length);
+    const mapped = activeRows.map(mapMedication);
     setMedications(mapped);
     setSelectedMed((prev) =>
       prev ? (mapped.find((item) => item.id === prev.id) ?? null) : null
@@ -187,7 +196,10 @@ export default function MedicationsPage() {
   }, [applyMedicationRows]);
 
   useEffect(() => {
-    if (!selectedMed) return;
+    if (!selectedMed) {
+      setShowArchiveForm(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelectedMed(null);
     };
@@ -224,7 +236,7 @@ export default function MedicationsPage() {
             : selectedCategory === "Critical"
               ? med.isCritical
               : med.frequency.toLowerCase().includes("prn") ||
-                med.frequency.toLowerCase().includes("as needed");
+              med.frequency.toLowerCase().includes("as needed");
 
     const q = searchQuery.toLowerCase();
     const matchesSearch =
@@ -274,11 +286,9 @@ export default function MedicationsPage() {
       subtitle="Digital Medicine Cabinet • Pharmacotherapy Safety Check Active"
     >
       <div className="flex flex-col w-full relative">
-        {/* Ambient bioluminescent glows */}
         <div className="absolute -top-20 -left-20 w-96 h-96 rounded-full bg-secondary-fixed/15 blur-3xl pointer-events-none -z-10" />
         <div className="absolute top-1/3 -right-24 w-80 h-80 rounded-full bg-primary-fixed/20 blur-3xl pointer-events-none -z-10" />
 
-        {/* Page Header Bar */}
         <div className="flex flex-col gap-6 mb-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
@@ -291,13 +301,12 @@ export default function MedicationsPage() {
                   My Medications
                 </h1>
                 <span className="px-3 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-semibold">
-                  {medications.length} Total Scripts
+                  {medications.length} Active Scripts
                 </span>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Safety telemetry capsule */}
               <div className="flex items-center gap-3 bg-surface-container-lowest px-4 py-2 rounded-full shadow-sm border border-surface-variant/40">
                 <div className="flex items-center gap-1.5 text-secondary">
                   <span className="w-2.5 h-2.5 rounded-full bg-secondary-fixed animate-pulse" />
@@ -323,6 +332,14 @@ export default function MedicationsPage() {
                 )}
               </div>
 
+              <Link
+                href="/history"
+                className="px-4 py-2.5 rounded-full bg-surface-container-lowest border border-surface-variant/40 hover:bg-surface-container-high text-on-surface text-xs font-bold flex items-center gap-1.5 press-scale"
+              >
+                <span className="material-symbols-outlined text-base text-secondary">history_edu</span>
+                <span>Past Courses ({archivedCount})</span>
+              </Link>
+
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(true)}
@@ -334,9 +351,7 @@ export default function MedicationsPage() {
             </div>
           </div>
 
-          {/* Action Filtering Bar */}
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-            {/* Category Filter Pills */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
               {categories.map((cat) => {
                 const isActive = selectedCategory === cat.label;
@@ -345,11 +360,10 @@ export default function MedicationsPage() {
                     key={cat.label}
                     type="button"
                     onClick={() => setSelectedCategory(cat.label)}
-                    className={`px-4 py-2 rounded-full text-xs font-bold press-scale whitespace-nowrap cursor-pointer ${
-                      isActive
+                    className={`px-4 py-2 rounded-full text-xs font-bold press-scale whitespace-nowrap cursor-pointer ${isActive
                         ? "bg-primary text-on-primary shadow-sm"
                         : "bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high border border-surface-variant/40"
-                    }`}
+                      }`}
                   >
                     {cat.label} ({cat.count})
                   </button>
@@ -357,7 +371,6 @@ export default function MedicationsPage() {
               })}
             </div>
 
-            {/* Search and View Layout Switcher */}
             <div className="flex items-center gap-3">
               <div className="relative flex-1 sm:w-64">
                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg">
@@ -382,7 +395,6 @@ export default function MedicationsPage() {
                 )}
               </div>
 
-              {/* View Layout Toggle with sliding pill */}
               <SegmentedTabs
                 value={viewMode}
                 onChange={setViewMode}
@@ -398,7 +410,6 @@ export default function MedicationsPage() {
           </div>
         </div>
 
-        {/* Low-Supply Refill Banner */}
         {urgentMed && (
           <div className="w-full bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 sm:p-5 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -425,7 +436,6 @@ export default function MedicationsPage() {
           </div>
         )}
 
-        {/* Loading / Error / Empty States */}
         {loadError ? (
           <div className="bg-error-container/30 border border-error/30 rounded-3xl p-8 text-center">
             <p className="text-sm font-bold text-error mb-3">{loadError}</p>
@@ -465,11 +475,11 @@ export default function MedicationsPage() {
               <span className="material-symbols-outlined text-3xl">medication</span>
             </div>
             <h3 className="text-lg font-bold text-primary mb-1">
-              {medications.length === 0 ? "No medications in your cabinet yet" : "No matching medications"}
+              {medications.length === 0 ? "No active medications in your cabinet" : "No matching medications"}
             </h3>
             <p className="text-xs text-on-surface-variant max-w-md mx-auto mb-6">
               {medications.length === 0
-                ? "Add your first prescription or supplement to start tracking doses and remaining bottle supply."
+                ? "Add a new prescription or check Past Courses to view archived treatments."
                 : "Try adjusting your search query or switching category filters."}
             </p>
             {medications.length === 0 ? (
@@ -507,14 +517,12 @@ export default function MedicationsPage() {
               return (
                 <div
                   key={med.id}
-                  className={`bg-surface-container-lowest rounded-3xl p-6 shadow-sm border transition-all hover:shadow-md flex flex-col justify-between ${
-                    isUrgent
+                  className={`bg-surface-container-lowest rounded-3xl p-6 shadow-sm border transition-all hover:shadow-md flex flex-col justify-between ${isUrgent
                       ? "border-red-300 ring-1 ring-red-200"
                       : "border-surface-variant/40"
-                  }`}
+                    }`}
                 >
                   <div>
-                    {/* Header bar with icon and status */}
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center gap-3">
                         <div
@@ -540,13 +548,12 @@ export default function MedicationsPage() {
                       </div>
 
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          isUrgent
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isUrgent
                             ? "bg-red-100 text-red-800 animate-pulse"
                             : med.refillStatus === "auto"
                               ? "bg-secondary-fixed/30 text-primary"
                               : "bg-surface-container text-on-surface-variant"
-                        }`}
+                          }`}
                       >
                         {isUrgent
                           ? "Low Supply"
@@ -556,7 +563,6 @@ export default function MedicationsPage() {
                       </span>
                     </div>
 
-                    {/* Schedule and instructions */}
                     <div className="space-y-2 mb-4 bg-surface-container-low p-3.5 rounded-2xl border border-surface-variant/30">
                       <div className="flex items-center gap-2 text-xs text-on-surface font-medium">
                         <span className="material-symbols-outlined text-sm text-secondary">
@@ -575,43 +581,38 @@ export default function MedicationsPage() {
                       )}
                     </div>
 
-                    {/* Supply progress bar */}
                     <div className="mb-4">
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="text-on-surface-variant font-medium">
                           Supply: {med.supplyCurrent} / {med.supplyTotal} units
                         </span>
                         <span
-                          className={`font-bold ${
-                            isUrgent ? "text-error" : "text-secondary"
-                          }`}
+                          className={`font-bold ${isUrgent ? "text-error" : "text-secondary"
+                            }`}
                         >
                           {percentRemaining}% left
                         </span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            isUrgent ? "bg-error" : "bg-secondary"
-                          }`}
+                          className={`h-full rounded-full transition-all duration-500 ${isUrgent ? "bg-error" : "bg-secondary"
+                            }`}
                           style={{ width: `${percentRemaining}%` }}
                         />
                       </div>
                     </div>
                   </div>
 
-                  {/* Footer Action Buttons */}
                   <div className="flex items-center gap-2 pt-3 border-t border-surface-variant/30">
                     <ActionButton
                       type="button"
                       isLoading={loggingId === med.id}
                       loadingLabel="Logging..."
                       onClick={() => handleQuickLog(med.id, med.name)}
-                      className={`flex-1 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
-                        isLogged
+                      className={`flex-1 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${isLogged
                           ? "bg-secondary text-on-secondary"
                           : "bg-surface-container hover:bg-surface-container-high text-on-surface"
-                      }`}
+                        }`}
                     >
                       <span className="material-symbols-outlined text-sm">
                         {isLogged ? "check" : "check_circle"}
@@ -632,7 +633,6 @@ export default function MedicationsPage() {
             })}
           </div>
         ) : (
-          /* Table View */
           <div key={`table-${selectedCategory}`} className="bg-surface-container-lowest rounded-3xl overflow-hidden shadow-sm border border-surface-variant/40 animate-enter">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -680,11 +680,10 @@ export default function MedicationsPage() {
                         </td>
                         <td className="py-4 px-4">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                              isUrgent
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isUrgent
                                 ? "bg-red-100 text-red-800"
                                 : "bg-surface-container text-on-surface-variant"
-                            }`}
+                              }`}
                           >
                             {isUrgent ? "Low Supply" : "Active"}
                           </span>
@@ -707,7 +706,6 @@ export default function MedicationsPage() {
           </div>
         )}
 
-        {/* Slide-over Detail Drawer */}
         {selectedMed && (
           <div className="fixed inset-0 z-50 flex justify-end">
             <div
@@ -721,7 +719,6 @@ export default function MedicationsPage() {
               className="relative w-full max-w-md bg-surface-container-lowest h-full shadow-2xl flex flex-col justify-between overflow-y-auto z-10 border-l border-surface-variant/40 animate-drawer-in"
             >
               <div>
-                {/* Drawer Header */}
                 <div className="p-6 border-b border-surface-variant/40 flex items-center justify-between bg-surface-container-low">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-primary-container text-secondary-fixed flex items-center justify-center">
@@ -743,9 +740,7 @@ export default function MedicationsPage() {
                   </button>
                 </div>
 
-                {/* Drawer Body */}
                 <div className="p-6 space-y-6">
-                  {/* Key Stats Pill Bar */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="bg-surface-container-low p-3 rounded-2xl text-center">
                       <span className="text-[10px] text-on-surface-variant uppercase font-semibold block">
@@ -771,7 +766,6 @@ export default function MedicationsPage() {
                     </div>
                   </div>
 
-                  {/* Clinical Information */}
                   <div className="space-y-4">
                     <div>
                       <h4 className="text-xs uppercase font-bold text-on-surface-variant tracking-wider mb-1">
@@ -829,7 +823,6 @@ export default function MedicationsPage() {
                 </div>
               </div>
 
-              {/* Drawer Footer */}
               <div className="p-6 border-t border-surface-variant/40 bg-surface-container-low space-y-2">
                 <ActionButton
                   type="button"
@@ -845,6 +838,71 @@ export default function MedicationsPage() {
                   </span>
                   <span>Log Dose for {selectedMed.name}</span>
                 </ActionButton>
+
+                {!showArchiveForm ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowArchiveForm(true)}
+                    className="w-full py-2.5 rounded-full bg-secondary-fixed/25 hover:bg-secondary-fixed/40 text-primary text-xs font-bold flex items-center justify-center gap-1.5 press-scale cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-base text-secondary">inventory_2</span>
+                    <span>Complete &amp; Archive Course (Save to History)</span>
+                  </button>
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-surface-container-lowest border border-secondary/30 space-y-2.5">
+                    <p className="text-xs font-bold text-primary">Archive Course for Future Doctor Reference</p>
+                    <input
+                      type="text"
+                      placeholder="Condition treated (e.g. Skin Rash, Fever)"
+                      value={archiveCondition}
+                      onChange={(e) => setArchiveCondition(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs text-on-surface"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Outcome / Side effects (e.g. Rash cleared, mild drowsiness)"
+                      value={archiveNotes}
+                      onChange={(e) => setArchiveNotes(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs text-on-surface"
+                    />
+                    <div className="flex items-center gap-2">
+                      <ActionButton
+                        type="button"
+                        isLoading={isArchivingId === selectedMed.id}
+                        loadingLabel="Archiving..."
+                        onClick={async () => {
+                          setIsArchivingId(selectedMed.id);
+                          try {
+                            await archiveMedicationCourse({
+                              medicationId: selectedMed.id,
+                              condition: archiveCondition,
+                              outcomeNotes: archiveNotes,
+                            });
+                            setShowArchiveForm(false);
+                            setArchiveCondition("");
+                            setArchiveNotes("");
+                            setSelectedMed(null);
+                            await loadMedications();
+                            showToast(`Archived ${selectedMed.name} to Treatment History`);
+                          } finally {
+                            setIsArchivingId(null);
+                          }
+                        }}
+                        className="flex-1 py-2 rounded-full bg-secondary text-on-secondary text-xs font-bold cursor-pointer"
+                      >
+                        Save to History
+                      </ActionButton>
+                      <button
+                        type="button"
+                        onClick={() => setShowArchiveForm(false)}
+                        className="px-3 py-2 rounded-full bg-surface-container text-xs font-semibold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <ActionButton
                   type="button"
                   isLoading={deletingId === selectedMed.id}

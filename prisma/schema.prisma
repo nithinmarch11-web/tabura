@@ -40,6 +40,10 @@ model Medication {
   stockCount    Int             @default(30)
   lowStockAlert Int             @default(5)
   isCritical    Boolean         @default(false)
+  status        String          @default("ACTIVE")
+  condition     String?
+  outcomeNotes  String?
+  endedAt       DateTime?
   createdAt     DateTime        @default(now())
   doseLogs      DoseLog[]
   refills       RefillRequest[]
