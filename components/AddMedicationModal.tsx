@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { addMedication } from "@/app/actions/medications";
 import { ActionButton } from "./MotionUI";
@@ -45,6 +46,11 @@ export default function AddMedicationModal({
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -52,10 +58,14 @@ export default function AddMedicationModal({
       if (e.key === "Escape" && !isSubmitting) onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
   }, [isOpen, isSubmitting, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,11 +112,11 @@ export default function AddMedicationModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div
         onClick={() => !isSubmitting && onClose()}
-        className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-backdrop-in"
+        className="fixed inset-0 bg-[#041e1d]/60 backdrop-blur-sm animate-backdrop-in"
       />
       <div
         role="dialog"
@@ -289,6 +299,7 @@ export default function AddMedicationModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
