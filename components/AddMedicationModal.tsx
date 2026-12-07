@@ -20,6 +20,7 @@ interface AddMedicationModalProps {
     category: string;
     totalPills: number;
     remainingPills: number;
+    isCritical: boolean;
     status: string;
   }) => void;
 }
@@ -34,6 +35,7 @@ const INITIAL_FORM = {
   prescriber: "",
   category: "General",
   totalPills: 30,
+  isCritical: false,
 };
 
 export default function AddMedicationModal({
@@ -75,6 +77,7 @@ export default function AddMedicationModal({
         scheduleTimes: formData.time ? [formData.time] : [],
         instructions,
         stockCount: formData.totalPills,
+        isCritical: formData.isCritical,
       });
 
       onAdd?.({
@@ -86,9 +89,10 @@ export default function AddMedicationModal({
         time: formData.time,
         instruction: created.instructions ?? formData.instruction,
         prescriber: formData.prescriber.trim(),
-        category: formData.category,
+        category: formData.isCritical ? "Critical" : formData.category,
         totalPills: created.stockCount,
         remainingPills: created.stockCount,
+        isCritical: created.isCritical,
         status: "active",
       });
 
@@ -112,7 +116,7 @@ export default function AddMedicationModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-med-modal-title"
-        className="relative z-10 w-full max-w-lg bg-surface-container-lowest border border-outline-variant/40 rounded-3xl shadow-2xl p-6 sm:p-8 animate-modal-in"
+        className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant/40 rounded-3xl shadow-2xl p-6 sm:p-8 animate-modal-in"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 border-b border-outline-variant/30 mb-6">
@@ -260,6 +264,29 @@ export default function AddMedicationModal({
               className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface"
             />
           </div>
+
+          {/* Critical Medication Toggle */}
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-error-container/15 border border-error/25 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={formData.isCritical}
+              onChange={(e) => setFormData({ ...formData, isCritical: e.target.checked })}
+              className="mt-0.5 w-4 h-4 accent-red-600 rounded cursor-pointer"
+            />
+            <div className="flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-on-surface">
+                  Mark as Critical Medication
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-error-container/50 text-on-error-container text-[10px] font-bold uppercase">
+                  Caregiver Escalation
+                </span>
+              </div>
+              <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
+                Triggers an urgent Dashboard alert and notifies your designated caregiver if a dose goes unlogged more than 30 minutes past schedule.
+              </p>
+            </div>
+          </label>
 
           {error && (
             <p role="alert" className="text-xs font-semibold text-error bg-error-container/30 px-3.5 py-2 rounded-xl">
