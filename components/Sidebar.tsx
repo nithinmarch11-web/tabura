@@ -119,4 +119,4 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
 
       <aside
         className={`fixed top-0 bottom-0 left-0 w-72 bg-primary text-on-primary z-50 flex flex-col justify-between p-4 shadow-lg transition-[transform,opacity] duration-[240ms] ease-out lg:translate-x-0 lg:opacity-100 lg:pointer-events-auto ${mobileOpen
-            ? "max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
+          ? "max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
