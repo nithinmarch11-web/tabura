@@ -43,7 +43,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
   const displayName = user?.name || "Patient";
   const initials = getInitials(user?.name);
   const patientCode = user?.id ? user.id.slice(-4).toUpperCase() : "8491";
-  const githubUrl = process.env.NEXT_PUBLIC_GITHUB_URL || "https://github.com";
 
   const handleSignOut = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -119,8 +118,8 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
 
       <aside
         className={`fixed top-0 bottom-0 left-0 w-72 bg-primary text-on-primary z-50 flex flex-col justify-between p-4 shadow-lg transition-[transform,opacity] duration-[240ms] ease-out lg:translate-x-0 lg:opacity-100 lg:pointer-events-auto ${mobileOpen
-          ? "max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
-          : "max-lg:-translate-x-full max-lg:opacity-0 max-lg:pointer-events-none"
+            ? "max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
+            : "max-lg:-translate-x-full max-lg:opacity-0 max-lg:pointer-events-none"
           }`}
       >
         <div className="flex flex-col gap-6">
@@ -190,11 +189,11 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
                   }}
                   aria-current={isActive ? "page" : undefined}
                   className={`group relative z-10 flex items-center justify-between px-4 py-2.5 rounded-full text-sm font-medium press-scale ${isActive
-                    ? `${!indicatorStyle
-                      ? "bg-primary-container shadow-[0_0_18px_rgba(56,229,176,0.2)]"
-                      : ""
-                    } text-secondary-fixed font-semibold`
-                    : "text-primary-fixed-dim hover:bg-white/5 hover:text-white"
+                      ? `${!indicatorStyle
+                        ? "bg-primary-container shadow-[0_0_18px_rgba(56,229,176,0.2)]"
+                        : ""
+                      } text-secondary-fixed font-semibold`
+                      : "text-primary-fixed-dim hover:bg-white/5 hover:text-white"
                     }`}
                 >
                   <div className="flex items-center gap-3">
@@ -249,18 +248,6 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
               </span>
               <span>Sign Out</span>
             </button>
-
-            <a
-              href={githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-1.5 text-xs text-primary-fixed-dim hover:text-secondary-fixed press-scale"
-            >
-              <span className="material-symbols-outlined text-[16px] transition-transform duration-200 group-hover:scale-110">
-                code
-              </span>
-              <span>GitHub</span>
-            </a>
           </div>
         </div>
       </aside>
