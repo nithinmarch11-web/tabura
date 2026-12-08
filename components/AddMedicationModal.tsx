@@ -9,7 +9,7 @@ import {
   searchMedicationPresets,
   type MedicationPreset,
 } from "@/lib/medication-catalog";
-import type { ScannedMedicationDraft } from "@/app/api/assistant/scan/route";
+import type { ScannedMedicationDraft } from "@/lib/scan-types";
 import { ActionButton, Spinner } from "./MotionUI";
 
 interface AddMedicationModalProps {
@@ -507,8 +507,8 @@ export default function AddMedicationModal({
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
                 onChange={(e) => handleNameChange(e.target.value)}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("name")
-                    ? "border-amber-400 bg-amber-50/40"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400 bg-amber-50/40"
+                  : "border-outline-variant/40"
                   }`}
               />
 
@@ -597,8 +597,8 @@ export default function AddMedicationModal({
                   setFormData((prev) => ({ ...prev, dosage: e.target.value }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("dosage")
-                    ? "border-amber-400 bg-amber-50/40"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400 bg-amber-50/40"
+                  : "border-outline-variant/40"
                   }`}
               />
             </div>
@@ -649,8 +649,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("frequency")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               >
                 <option value="Once Daily">Once Daily</option>
@@ -679,8 +679,8 @@ export default function AddMedicationModal({
                   setFormData((prev) => ({ ...prev, time: e.target.value }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("scheduleTimes")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               />
             </div>
@@ -712,8 +712,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("instructions")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               >
                 <option value="Before Meals">Before Meals</option>
@@ -751,8 +751,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("stockCount")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               />
             </div>
