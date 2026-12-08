@@ -9,11 +9,15 @@ import {
   searchMedicationPresets,
   type MedicationPreset,
 } from "@/lib/medication-catalog";
+import type { ScannedMedicationDraft } from "@/app/api/assistant/scan/route";
 import { ActionButton, Spinner } from "./MotionUI";
 
 interface AddMedicationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialDraft?: ScannedMedicationDraft | null;
+  queueBadge?: string | null;
+  onSkipDraft?: () => void;
   onAdd?: (med: {
     id: string;
     name: string;
@@ -42,13 +46,54 @@ const INITIAL_FORM = {
   totalPills: 15,
 };
 
+function mapFrequencyToSelect(freq: string): string {
+  const lower = freq.toLowerCase();
+  if (lower.includes("twice") || lower.includes("2") || lower.includes("bd")) {
+    return "Twice Daily";
+  }
+  if (
+    lower.includes("3x") ||
+    lower.includes("three") ||
+    lower.includes("tds") ||
+    lower.includes("8")
+  ) {
+    return "3x Daily";
+  }
+  if (lower.includes("prn") || lower.includes("needed")) {
+    return "As Needed (PRN)";
+  }
+  return "Once Daily";
+}
+
+function mapInstructionToSelect(inst: string): string {
+  const lower = inst.toLowerCase();
+  if (lower.includes("before meal") || lower.includes("before breakfast")) {
+    return "Before Meals";
+  }
+  if (lower.includes("with food")) {
+    return "With Food";
+  }
+  if (lower.includes("empty")) {
+    return "Empty Stomach";
+  }
+  if (lower.includes("bed") || lower.includes("sleep") || lower.includes("night")) {
+    return "Before Bedtime";
+  }
+  return "After Food";
+}
+
 export default function AddMedicationModal({
   isOpen,
   onClose,
+  initialDraft = null,
+  queueBadge = null,
+  onSkipDraft,
   onAdd,
 }: AddMedicationModalProps) {
   const router = useRouter();
   const [formData, setFormData] = useState(INITIAL_FORM);
+  const [doubtFields, setDoubtFields] = useState<string[]>([]);
+  const [doubtNote, setDoubtNote] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -57,12 +102,71 @@ export default function AddMedicationModal({
   const [isSearchingCatalog, setIsSearchingCatalog] = useState(false);
   const [matchedPresetName, setMatchedPresetName] = useState<string | null>(null);
   const [manuallyEditedFields, setManuallyEditedFields] = useState<
-    Partial<Record<"dosage" | "type" | "frequency" | "time" | "instruction" | "totalPills", boolean>>
+    Partial<
+      Record<
+        "dosage" | "type" | "frequency" | "time" | "instruction" | "totalPills",
+        boolean
+      >
+    >
   >({});
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (initialDraft) {
+      const firstTime =
+        Array.isArray(initialDraft.scheduleTimes) &&
+          initialDraft.scheduleTimes.length > 0
+          ? initialDraft.scheduleTimes[0].slice(0, 5)
+          : "08:30";
+      const mappedFreq = mapFrequencyToSelect(
+        initialDraft.frequency || "Once Daily"
+      );
+      const mappedInst = mapInstructionToSelect(
+        initialDraft.instructions || "After Food"
+      );
+
+      setFormData({
+        name: initialDraft.name || "",
+        dosage: initialDraft.dosage || "",
+        type: "Tablet",
+        frequency: mappedFreq,
+        time: /^\d{2}:\d{2}$/.test(firstTime) ? firstTime : "08:30",
+        instruction: mappedInst,
+        prescriber: "",
+        category: "General",
+        totalPills: Math.max(1, Number(initialDraft.stockCount) || 15),
+      });
+
+      const computedDoubts = Array.from(
+        new Set([
+          ...(initialDraft.uncertainFields ?? []),
+          ...(!initialDraft.dosage?.trim() ? ["dosage"] : []),
+        ])
+      );
+      setDoubtFields(computedDoubts);
+      setDoubtNote(
+        initialDraft.notesForUser ||
+        (computedDoubts.length > 0
+          ? "Check highlighted fields carefully before saving this tablet."
+          : null)
+      );
+      setMatchedPresetName("AI Photo Scan");
+      setManuallyEditedFields({});
+      setError(null);
+    } else {
+      setFormData(INITIAL_FORM);
+      setDoubtFields([]);
+      setDoubtNote(null);
+      setMatchedPresetName(null);
+      setManuallyEditedFields({});
+      setError(null);
+    }
+  }, [isOpen, initialDraft]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -126,6 +230,12 @@ export default function AddMedicationModal({
 
   if (!isOpen || !mounted) return null;
 
+  const clearDoubt = (field: string) => {
+    setDoubtFields((prev) => prev.filter((item) => item !== field));
+  };
+
+  const hasDoubt = (field: string) => doubtFields.includes(field);
+
   const applyPreset = (preset: MedicationPreset, overrideName = true) => {
     setFormData((prev) => ({
       ...prev,
@@ -134,9 +244,15 @@ export default function AddMedicationModal({
       type: manuallyEditedFields.type ? prev.type : preset.type,
       frequency: manuallyEditedFields.frequency ? prev.frequency : preset.frequency,
       time: manuallyEditedFields.time ? prev.time : preset.defaultTime,
-      instruction: manuallyEditedFields.instruction ? prev.instruction : preset.instruction,
-      totalPills: manuallyEditedFields.totalPills ? prev.totalPills : preset.totalPills,
+      instruction: manuallyEditedFields.instruction
+        ? prev.instruction
+        : preset.instruction,
+      totalPills: manuallyEditedFields.totalPills
+        ? prev.totalPills
+        : preset.totalPills,
     }));
+    setDoubtFields([]);
+    setDoubtNote(null);
     setMatchedPresetName(`${preset.name} (${preset.dosage})`);
     if (overrideName) {
       setShowSuggestions(false);
@@ -151,14 +267,18 @@ export default function AddMedicationModal({
       name: cleanName,
       type: manuallyEditedFields.type ? prev.type : "Tablet",
       frequency: manuallyEditedFields.frequency ? prev.frequency : "Once Daily",
-      instruction: manuallyEditedFields.instruction ? prev.instruction : "After Food",
+      instruction: manuallyEditedFields.instruction
+        ? prev.instruction
+        : "After Food",
       totalPills: manuallyEditedFields.totalPills ? prev.totalPills : 15,
     }));
+    clearDoubt("name");
     setMatchedPresetName(`${cleanName} (Custom Entry)`);
     setShowSuggestions(false);
   };
 
   const handleNameChange = (value: string) => {
+    clearDoubt("name");
     setFormData((prev) => ({ ...prev, name: value }));
     setShowSuggestions(value.trim().length >= 2);
 
@@ -180,7 +300,9 @@ export default function AddMedicationModal({
         name: value,
         dosage: manuallyEditedFields.dosage ? prev.dosage : exactMatch.dosage,
         type: manuallyEditedFields.type ? prev.type : exactMatch.type,
-        frequency: manuallyEditedFields.frequency ? prev.frequency : exactMatch.frequency,
+        frequency: manuallyEditedFields.frequency
+          ? prev.frequency
+          : exactMatch.frequency,
         time: manuallyEditedFields.time ? prev.time : exactMatch.defaultTime,
         instruction: manuallyEditedFields.instruction
           ? prev.instruction
@@ -197,6 +319,8 @@ export default function AddMedicationModal({
 
   const resetFormState = () => {
     setFormData(INITIAL_FORM);
+    setDoubtFields([]);
+    setDoubtNote(null);
     setMatchedPresetName(null);
     setManuallyEditedFields({});
     setSuggestions([]);
@@ -217,9 +341,17 @@ export default function AddMedicationModal({
     setError(null);
 
     try {
+      const extraNote =
+        initialDraft?.instructions &&
+          !initialDraft.instructions
+            .toLowerCase()
+            .includes(formData.instruction.toLowerCase())
+          ? `${formData.instruction} • ${initialDraft.instructions}`
+          : formData.instruction;
+
       const instructions = formData.prescriber.trim()
-        ? `${formData.instruction} • ${formData.prescriber.trim()}`
-        : formData.instruction;
+        ? `${extraNote} • ${formData.prescriber.trim()}`
+        : extraNote;
 
       const created = await addMedication({
         name: formData.name.trim(),
@@ -249,7 +381,9 @@ export default function AddMedicationModal({
       router.refresh();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save medication.");
+      setError(
+        err instanceof Error ? err.message : "Failed to save medication."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -271,14 +405,28 @@ export default function AddMedicationModal({
         <div className="flex items-center justify-between pb-4 border-b border-outline-variant/30 mb-5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-secondary-fixed/20 text-secondary flex items-center justify-center">
-              <span className="material-symbols-outlined text-[22px]">medication</span>
+              <span className="material-symbols-outlined text-[22px]">
+                medication
+              </span>
             </div>
             <div>
-              <h2 id="add-med-modal-title" className="text-xl font-bold text-on-surface">
-                Add New Medication
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2
+                  id="add-med-modal-title"
+                  className="text-xl font-bold text-on-surface"
+                >
+                  Add New Medication
+                </h2>
+                {queueBadge && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed/30 text-primary text-[11px] font-bold">
+                    {queueBadge}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-on-surface-variant">
-                Search any brand or generic medicine to auto-fill dose &amp; supply
+                {initialDraft
+                  ? "Auto-filled from photo scan — verify any flagged field and save"
+                  : "Search any brand or generic medicine to auto-fill dose & supply"}
               </p>
             </div>
           </div>
@@ -293,15 +441,34 @@ export default function AddMedicationModal({
           </button>
         </div>
 
+        {/* Doubt / Verification Prompt Banner when scan is uncertain */}
+        {doubtFields.length > 0 && (
+          <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+            <p className="font-bold flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px] text-amber-700">
+                help
+              </span>
+              <span>
+                Please verify {doubtFields.length} doubtful field
+                {doubtFields.length === 1 ? "" : "s"} manually:
+              </span>
+            </p>
+            {doubtNote && (
+              <p className="text-[11px] text-amber-900 mt-0.5">{doubtNote}</p>
+            )}
+          </div>
+        )}
+
         {/* Auto-fill confirmation pill */}
-        {matchedPresetName && (
+        {matchedPresetName && doubtFields.length === 0 && (
           <div className="mb-4 px-3.5 py-2 rounded-2xl bg-secondary-fixed/20 border border-secondary/30 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 text-primary font-semibold">
               <span className="material-symbols-outlined text-[16px] text-secondary">
                 auto_awesome
               </span>
               <span>
-                Preset loaded for <strong>{matchedPresetName}</strong> — edit any field if needed
+                Auto-filled from <strong>{matchedPresetName}</strong> — edit any
+                field if needed
               </span>
             </div>
             <button
@@ -318,22 +485,33 @@ export default function AddMedicationModal({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="relative">
-              <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5">
-                Medication Name *
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Medication Name *
+                </label>
+                {hasDoubt("name") && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                    Verify name
+                  </span>
+                )}
+              </div>
               <input
                 type="text"
                 required
                 autoComplete="off"
                 placeholder="e.g. Dolo 650, Ecosprin AV, Telma"
                 value={formData.name}
-                onFocus={() => formData.name.trim().length >= 2 && setShowSuggestions(true)}
+                onFocus={() =>
+                  formData.name.trim().length >= 2 && setShowSuggestions(true)
+                }
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
                 onChange={(e) => handleNameChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150"
+                className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("name")
+                    ? "border-amber-400 bg-amber-50/40"
+                    : "border-outline-variant/40"
+                  }`}
               />
 
-              {/* Hybrid Local + Live Medical Formulary + Custom Fallback Dropdown */}
               {showSuggestions && formData.name.trim().length >= 2 && (
                 <div className="absolute left-0 right-0 sm:w-[380px] top-full mt-1.5 z-30 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xl overflow-hidden max-h-72 overflow-y-auto">
                   {suggestions.map((preset, index) => (
@@ -350,14 +528,18 @@ export default function AddMedicationModal({
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-on-surface truncate">
                           {preset.name}{" "}
-                          <span className="text-secondary font-semibold">({preset.dosage})</span>
+                          <span className="text-secondary font-semibold">
+                            ({preset.dosage})
+                          </span>
                         </p>
                         <p className="text-[11px] text-on-surface-variant truncate">
-                          {preset.genericName} • {preset.type} • {preset.instruction}
+                          {preset.genericName} • {preset.type} •{" "}
+                          {preset.instruction}
                         </p>
                       </div>
                       <span className="px-2 py-0.5 rounded-full bg-secondary-fixed/25 text-primary text-[10px] font-bold shrink-0">
-                        {preset.totalPills} {preset.type === "Liquid" ? "ml" : "pills"}
+                        {preset.totalPills}{" "}
+                        {preset.type === "Liquid" ? "ml" : "pills"}
                       </span>
                     </button>
                   ))}
@@ -365,11 +547,12 @@ export default function AddMedicationModal({
                   {isSearchingCatalog && (
                     <div className="px-3.5 py-2 bg-surface-container-low flex items-center gap-2 text-[11px] text-on-surface-variant border-b border-outline-variant/20">
                       <Spinner className="w-3.5 h-3.5 text-secondary" />
-                      <span>Searching live clinical &amp; Indian drug database...</span>
+                      <span>
+                        Searching live clinical &amp; Indian drug database...
+                      </span>
                     </div>
                   )}
 
-                  {/* Zero-failure custom medicine fallback */}
                   <button
                     type="button"
                     onMouseDown={(e) => {
@@ -390,19 +573,33 @@ export default function AddMedicationModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5">
-                Dosage Strength *
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Dosage Strength *
+                </label>
+                {hasDoubt("dosage") && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                    Enter / Verify
+                  </span>
+                )}
+              </div>
               <input
                 type="text"
                 required
-                placeholder="e.g. 650 mg"
+                placeholder="e.g. 650 mg or 1mg/500mg"
                 value={formData.dosage}
                 onChange={(e) => {
-                  setManuallyEditedFields((prev) => ({ ...prev, dosage: true }));
-                  setFormData({ ...formData, dosage: e.target.value });
+                  clearDoubt("dosage");
+                  setManuallyEditedFields((prev) => ({
+                    ...prev,
+                    dosage: true,
+                  }));
+                  setFormData((prev) => ({ ...prev, dosage: e.target.value }));
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150"
+                className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("dosage")
+                    ? "border-amber-400 bg-amber-50/40"
+                    : "border-outline-variant/40"
+                  }`}
               />
             </div>
           </div>
@@ -416,7 +613,7 @@ export default function AddMedicationModal({
                 value={formData.type}
                 onChange={(e) => {
                   setManuallyEditedFields((prev) => ({ ...prev, type: true }));
-                  setFormData({ ...formData, type: e.target.value });
+                  setFormData((prev) => ({ ...prev, type: e.target.value }));
                 }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface"
               >
@@ -428,16 +625,33 @@ export default function AddMedicationModal({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5">
-                Frequency
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Frequency
+                </label>
+                {hasDoubt("frequency") && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                    Check
+                  </span>
+                )}
+              </div>
               <select
                 value={formData.frequency}
                 onChange={(e) => {
-                  setManuallyEditedFields((prev) => ({ ...prev, frequency: true }));
-                  setFormData({ ...formData, frequency: e.target.value });
+                  clearDoubt("frequency");
+                  setManuallyEditedFields((prev) => ({
+                    ...prev,
+                    frequency: true,
+                  }));
+                  setFormData((prev) => ({
+                    ...prev,
+                    frequency: e.target.value,
+                  }));
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface"
+                className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("frequency")
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
+                  }`}
               >
                 <option value="Once Daily">Once Daily</option>
                 <option value="Twice Daily">Twice Daily</option>
@@ -446,33 +660,61 @@ export default function AddMedicationModal({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5">
-                Scheduled Time
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Scheduled Time
+                </label>
+                {hasDoubt("scheduleTimes") && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                    Check
+                  </span>
+                )}
+              </div>
               <input
                 type="time"
                 value={formData.time}
                 onChange={(e) => {
+                  clearDoubt("scheduleTimes");
                   setManuallyEditedFields((prev) => ({ ...prev, time: true }));
-                  setFormData({ ...formData, time: e.target.value });
+                  setFormData((prev) => ({ ...prev, time: e.target.value }));
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface"
+                className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("scheduleTimes")
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
+                  }`}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5">
-                Meal Relation
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Meal Relation
+                </label>
+                {hasDoubt("instructions") && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                    Check
+                  </span>
+                )}
+              </div>
               <select
                 value={formData.instruction}
                 onChange={(e) => {
-                  setManuallyEditedFields((prev) => ({ ...prev, instruction: true }));
-                  setFormData({ ...formData, instruction: e.target.value });
+                  clearDoubt("instructions");
+                  setManuallyEditedFields((prev) => ({
+                    ...prev,
+                    instruction: true,
+                  }));
+                  setFormData((prev) => ({
+                    ...prev,
+                    instruction: e.target.value,
+                  }));
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface"
+                className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("instructions")
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
+                  }`}
               >
                 <option value="Before Meals">Before Meals</option>
                 <option value="With Food">With Food</option>
@@ -482,22 +724,36 @@ export default function AddMedicationModal({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5">
-                Initial Bottle Supply (Pills)
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+                  Initial Bottle Supply (Pills)
+                </label>
+                {hasDoubt("stockCount") && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                    Check
+                  </span>
+                )}
+              </div>
               <input
                 type="number"
                 min="1"
                 max="360"
                 value={formData.totalPills}
                 onChange={(e) => {
-                  setManuallyEditedFields((prev) => ({ ...prev, totalPills: true }));
-                  setFormData({
-                    ...formData,
+                  clearDoubt("stockCount");
+                  setManuallyEditedFields((prev) => ({
+                    ...prev,
+                    totalPills: true,
+                  }));
+                  setFormData((prev) => ({
+                    ...prev,
                     totalPills: parseInt(e.target.value, 10) || 15,
-                  });
+                  }));
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface"
+                className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("stockCount")
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
+                  }`}
               />
             </div>
           </div>
@@ -510,7 +766,9 @@ export default function AddMedicationModal({
               type="text"
               placeholder="e.g. Dr. Elena Rostova"
               value={formData.prescriber}
-              onChange={(e) => setFormData({ ...formData, prescriber: e.target.value })}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, prescriber: e.target.value }))
+              }
               className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface"
             />
           </div>
@@ -525,24 +783,41 @@ export default function AddMedicationModal({
           )}
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-outline-variant/30 mt-2">
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={handleClose}
-              className="px-5 py-2.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold press-scale cursor-pointer"
-            >
-              Cancel
-            </button>
-            <ActionButton
-              type="submit"
-              isLoading={isSubmitting}
-              loadingLabel="Saving..."
-              className="px-6 py-2.5 rounded-full bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">add_circle</span>
-              <span>Save Medication</span>
-            </ActionButton>
+          <div className="flex items-center justify-between gap-3 pt-4 border-t border-outline-variant/30 mt-2">
+            <div>
+              {onSkipDraft && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={onSkipDraft}
+                  className="px-4 py-2.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant text-xs font-semibold cursor-pointer"
+                >
+                  Skip This Tablet
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleClose}
+                className="px-5 py-2.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold press-scale cursor-pointer"
+              >
+                Cancel
+              </button>
+              <ActionButton
+                type="submit"
+                isLoading={isSubmitting}
+                loadingLabel="Saving..."
+                className="px-6 py-2.5 rounded-full bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim font-bold shadow-md flex items-center gap-1.5 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">
+                  add_circle
+                </span>
+                <span>{onSkipDraft ? "Save & Next" : "Save Medication"}</span>
+              </ActionButton>
+            </div>
           </div>
         </form>
       </div>

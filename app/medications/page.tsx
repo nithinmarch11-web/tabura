@@ -11,6 +11,10 @@ import {
   getMedications,
   logDose,
 } from "@/app/actions/medications";
+import {
+  SCAN_QUEUE_STORAGE_KEY,
+  type ScannedMedicationDraft,
+} from "@/lib/scan-types";
 
 type DbMedication = Awaited<ReturnType<typeof getMedications>>[number];
 
@@ -139,6 +143,11 @@ export default function MedicationsPage() {
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [selectedMed, setSelectedMed] = useState<MedicationView | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  const [scanQueue, setScanQueue] = useState<ScannedMedicationDraft[]>([]);
+  const [scanIndex, setScanIndex] = useState(0);
+  const [scanSummaryText, setScanSummaryText] = useState<string | null>(null);
+
   const [loggingId, setLoggingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isArchivingId, setIsArchivingId] = useState<string | null>(null);
@@ -196,6 +205,26 @@ export default function MedicationsPage() {
   }, [applyMedicationRows]);
 
   useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(SCAN_QUEUE_STORAGE_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(SCAN_QUEUE_STORAGE_KEY);
+      const parsed = JSON.parse(raw) as {
+        summary?: string;
+        items?: ScannedMedicationDraft[];
+      };
+      if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+        setScanQueue(parsed.items);
+        setScanIndex(0);
+        setScanSummaryText(parsed.summary || null);
+        setIsAddModalOpen(true);
+      }
+    } catch {
+      // Ignore malformed sessionStorage entry
+    }
+  }, []);
+
+  useEffect(() => {
     if (!selectedMed) {
       setShowArchiveForm(false);
       return;
@@ -207,12 +236,34 @@ export default function MedicationsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedMed]);
 
+  const activeScanDraft =
+    scanIndex < scanQueue.length ? scanQueue[scanIndex] : null;
+  const queueBadge = activeScanDraft
+    ? `Scan ${scanIndex + 1} of ${scanQueue.length}`
+    : null;
+
+  const advanceScanQueue = useCallback(() => {
+    const nextIdx = scanIndex + 1;
+    if (nextIdx < scanQueue.length) {
+      setScanIndex(nextIdx);
+      setIsAddModalOpen(true);
+    } else {
+      setScanQueue([]);
+      setScanIndex(0);
+      setScanSummaryText(null);
+      setIsAddModalOpen(false);
+    }
+  }, [scanIndex, scanQueue.length]);
+
   const lowSupplyMeds = medications.filter((m) => m.supplyCurrent <= m.lowStockAlert);
   const urgentMed = lowSupplyMeds[0] ?? null;
 
   const categories = [
     { label: "All", count: medications.length },
-    { label: "Active", count: medications.filter((m) => m.supplyCurrent > m.lowStockAlert).length },
+    {
+      label: "Active",
+      count: medications.filter((m) => m.supplyCurrent > m.lowStockAlert).length,
+    },
     { label: "Low Supply", count: lowSupplyMeds.length },
     { label: "Critical", count: medications.filter((m) => m.isCritical).length },
     {
@@ -293,7 +344,9 @@ export default function MedicationsPage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-secondary text-xs uppercase tracking-wider mb-1 font-bold">
-                <span className="material-symbols-outlined text-base">medical_services</span>
+                <span className="material-symbols-outlined text-base">
+                  medical_services
+                </span>
                 <span>Digital Medicine Cabinet • Active Regimen</span>
               </div>
               <div className="flex items-baseline gap-3">
@@ -316,7 +369,8 @@ export default function MedicationsPage() {
                 </div>
                 <span className="text-outline-variant">•</span>
                 <span className="text-xs text-on-surface-variant">
-                  {lowSupplyMeds.length} Low Supply Alert{lowSupplyMeds.length === 1 ? "" : "s"}
+                  {lowSupplyMeds.length} Low Supply Alert
+                  {lowSupplyMeds.length === 1 ? "" : "s"}
                 </span>
                 {urgentMed && (
                   <button
@@ -336,13 +390,19 @@ export default function MedicationsPage() {
                 href="/history"
                 className="px-4 py-2.5 rounded-full bg-surface-container-lowest border border-surface-variant/40 hover:bg-surface-container-high text-on-surface text-xs font-bold flex items-center gap-1.5 press-scale"
               >
-                <span className="material-symbols-outlined text-base text-secondary">history_edu</span>
+                <span className="material-symbols-outlined text-base text-secondary">
+                  history_edu
+                </span>
                 <span>Past Courses ({archivedCount})</span>
               </Link>
 
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(true)}
+                onClick={() => {
+                  setScanQueue([]);
+                  setScanIndex(0);
+                  setIsAddModalOpen(true);
+                }}
                 className="px-5 py-2.5 rounded-full bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim text-xs font-bold shadow-sm flex items-center gap-1.5 press-scale cursor-pointer"
               >
                 <span className="material-symbols-outlined text-base">add_circle</span>
@@ -350,6 +410,43 @@ export default function MedicationsPage() {
               </button>
             </div>
           </div>
+
+          {scanQueue.length > 0 && (
+            <div className="bg-secondary-fixed/20 border border-secondary/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-primary">
+                  Photo Scan Queue: Adding tablet{" "}
+                  {Math.min(scanIndex + 1, scanQueue.length)} of {scanQueue.length} (
+                  {activeScanDraft?.name || "Next Medication"})
+                </p>
+                {scanSummaryText && (
+                  <p className="text-[11px] text-on-surface-variant mt-0.5">
+                    {scanSummaryText}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(true)}
+                  className="px-4 py-1.5 rounded-full bg-primary text-on-primary text-xs font-bold cursor-pointer"
+                >
+                  Open Form
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanQueue([]);
+                    setScanIndex(0);
+                    setScanSummaryText(null);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold cursor-pointer"
+                >
+                  Cancel Queue
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
@@ -419,7 +516,8 @@ export default function MedicationsPage() {
               <div>
                 <p className="text-sm font-bold text-amber-950">
                   Attention Required: {urgentMed.name} {urgentMed.dosage} has{" "}
-                  {urgentMed.supplyCurrent} unit{urgentMed.supplyCurrent === 1 ? "" : "s"} remaining.
+                  {urgentMed.supplyCurrent} unit
+                  {urgentMed.supplyCurrent === 1 ? "" : "s"} remaining.
                 </p>
                 <p className="text-xs text-amber-900/80 mt-0.5">
                   Low-stock threshold is {urgentMed.lowStockAlert} units. Inspect details or plan a refill soon.
@@ -475,7 +573,9 @@ export default function MedicationsPage() {
               <span className="material-symbols-outlined text-3xl">medication</span>
             </div>
             <h3 className="text-lg font-bold text-primary mb-1">
-              {medications.length === 0 ? "No active medications in your cabinet" : "No matching medications"}
+              {medications.length === 0
+                ? "No active medications in your cabinet"
+                : "No matching medications"}
             </h3>
             <p className="text-xs text-on-surface-variant max-w-md mx-auto mb-6">
               {medications.length === 0
@@ -505,7 +605,10 @@ export default function MedicationsPage() {
             )}
           </div>
         ) : viewMode === "grid" ? (
-          <div key={`grid-${selectedCategory}`} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-enter">
+          <div
+            key={`grid-${selectedCategory}`}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-enter"
+          >
             {filteredMeds.map((med) => {
               const isUrgent = med.refillStatus === "urgent";
               const percentRemaining = Math.min(
@@ -625,7 +728,9 @@ export default function MedicationsPage() {
                       className="px-4 py-2.5 rounded-full bg-surface-container hover:bg-primary hover:text-on-primary text-on-surface press-scale text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <span>Details</span>
-                      <span className="material-symbols-outlined text-xs">chevron_right</span>
+                      <span className="material-symbols-outlined text-xs">
+                        chevron_right
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -633,7 +738,10 @@ export default function MedicationsPage() {
             })}
           </div>
         ) : (
-          <div key={`table-${selectedCategory}`} className="bg-surface-container-lowest rounded-3xl overflow-hidden shadow-sm border border-surface-variant/40 animate-enter">
+          <div
+            key={`table-${selectedCategory}`}
+            className="bg-surface-container-lowest rounded-3xl overflow-hidden shadow-sm border border-surface-variant/40 animate-enter"
+          >
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface-container-low text-on-surface-variant font-bold uppercase tracking-wider border-b border-surface-variant/40">
@@ -651,7 +759,10 @@ export default function MedicationsPage() {
                   {filteredMeds.map((med) => {
                     const isUrgent = med.refillStatus === "urgent";
                     return (
-                      <tr key={med.id} className="hover:bg-surface-container-low transition-colors">
+                      <tr
+                        key={med.id}
+                        className="hover:bg-surface-container-low transition-colors"
+                      >
                         <td className="py-4 px-6 font-bold text-primary flex items-center gap-3">
                           <span className="material-symbols-outlined text-secondary text-lg">
                             {med.icon}
@@ -722,13 +833,17 @@ export default function MedicationsPage() {
                 <div className="p-6 border-b border-surface-variant/40 flex items-center justify-between bg-surface-container-low">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-primary-container text-secondary-fixed flex items-center justify-center">
-                      <span className="material-symbols-outlined text-xl">prescriptions</span>
+                      <span className="material-symbols-outlined text-xl">
+                        prescriptions
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] uppercase tracking-wider text-secondary font-bold">
                         Prescription Monograph
                       </span>
-                      <h2 className="text-xl font-bold text-primary">{selectedMed.name}</h2>
+                      <h2 className="text-xl font-bold text-primary">
+                        {selectedMed.name}
+                      </h2>
                     </div>
                   </div>
                   <button
@@ -746,14 +861,18 @@ export default function MedicationsPage() {
                       <span className="text-[10px] text-on-surface-variant uppercase font-semibold block">
                         Dosage
                       </span>
-                      <span className="text-sm font-bold text-primary">{selectedMed.dosage}</span>
+                      <span className="text-sm font-bold text-primary">
+                        {selectedMed.dosage}
+                      </span>
                     </div>
                     <div className="bg-surface-container-low p-3 rounded-2xl text-center">
                       <span className="text-[10px] text-on-surface-variant uppercase font-semibold block">
                         Adherence
                       </span>
                       <span className="text-sm font-bold text-secondary">
-                        {selectedMed.adherence !== null ? `${selectedMed.adherence}%` : "New"}
+                        {selectedMed.adherence !== null
+                          ? `${selectedMed.adherence}%`
+                          : "New"}
                       </span>
                     </div>
                     <div className="bg-surface-container-low p-3 rounded-2xl text-center">
@@ -780,7 +899,9 @@ export default function MedicationsPage() {
                       <h4 className="text-xs uppercase font-bold text-on-surface-variant tracking-wider mb-1">
                         Dosage & Administration
                       </h4>
-                      <p className="text-sm text-on-surface">{selectedMed.instructions}</p>
+                      <p className="text-sm text-on-surface">
+                        {selectedMed.instructions}
+                      </p>
                     </div>
 
                     <div>
@@ -804,7 +925,9 @@ export default function MedicationsPage() {
                       </p>
                       <p className="text-xs text-on-surface-variant">
                         Added {selectedMed.createdAtLabel}
-                        {selectedMed.latestRefillLabel ? ` • ${selectedMed.latestRefillLabel}` : ""}
+                        {selectedMed.latestRefillLabel
+                          ? ` • ${selectedMed.latestRefillLabel}`
+                          : ""}
                       </p>
                     </div>
 
@@ -845,12 +968,16 @@ export default function MedicationsPage() {
                     onClick={() => setShowArchiveForm(true)}
                     className="w-full py-2.5 rounded-full bg-secondary-fixed/25 hover:bg-secondary-fixed/40 text-primary text-xs font-bold flex items-center justify-center gap-1.5 press-scale cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-base text-secondary">inventory_2</span>
+                    <span className="material-symbols-outlined text-base text-secondary">
+                      inventory_2
+                    </span>
                     <span>Complete &amp; Archive Course (Save to History)</span>
                   </button>
                 ) : (
                   <div className="p-3.5 rounded-2xl bg-surface-container-lowest border border-secondary/30 space-y-2.5">
-                    <p className="text-xs font-bold text-primary">Archive Course for Future Doctor Reference</p>
+                    <p className="text-xs font-bold text-primary">
+                      Archive Course for Future Doctor Reference
+                    </p>
                     <input
                       type="text"
                       placeholder="Condition treated (e.g. Skin Rash, Fever)"
@@ -883,7 +1010,9 @@ export default function MedicationsPage() {
                             setArchiveNotes("");
                             setSelectedMed(null);
                             await loadMedications();
-                            showToast(`Archived ${selectedMed.name} to Treatment History`);
+                            showToast(
+                              `Archived ${selectedMed.name} to Treatment History`
+                            );
                           } finally {
                             setIsArchivingId(null);
                           }
@@ -928,10 +1057,23 @@ export default function MedicationsPage() {
 
         <AddMedicationModal
           isOpen={isAddModalOpen}
-          onClose={() => setIsAddModalOpen(false)}
+          initialDraft={activeScanDraft}
+          queueBadge={queueBadge}
+          onSkipDraft={activeScanDraft ? advanceScanQueue : undefined}
+          onClose={() => {
+            setIsAddModalOpen(false);
+            if (!activeScanDraft) {
+              setScanQueue([]);
+              setScanIndex(0);
+              setScanSummaryText(null);
+            }
+          }}
           onAdd={(med) => {
             void loadMedications();
             showToast(`Added ${med.name} to your cabinet`);
+            if (activeScanDraft) {
+              advanceScanQueue();
+            }
           }}
         />
 
