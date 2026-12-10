@@ -13,11 +13,13 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [infoNotice, setInfoNotice] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLoading) return;
     setError("");
+    setInfoNotice("");
     setIsLoading(true);
     try {
       const res = await fetch("/api/auth/login", {
@@ -43,13 +45,11 @@ export default function LoginPage() {
     <div className="min-h-screen bg-surface flex flex-col lg:flex-row">
       {/* LEFT COLUMN: Brand Story & Live Previews */}
       <div className="w-full lg:w-1/2 bg-gradient-to-br from-primary-container via-[#082827] to-primary p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden text-on-primary">
-        {/* Ambient atmospheric glows */}
         <div className="absolute top-1/4 -left-20 w-80 h-80 rounded-full bg-secondary-fixed/20 blur-3xl pointer-events-none" />
         <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-secondary/15 blur-3xl pointer-events-none" />
 
-        {/* Top Brand Identity */}
         <div className="relative z-10 flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-3 group">
+          <Link href="/login" className="flex items-center gap-3 group">
             <div className="w-10 h-10 rounded-full bg-surface-container-lowest flex items-center justify-center shadow-md">
               <span className="material-symbols-outlined text-secondary text-2xl group-hover:scale-110 transition-transform">
                 medication
@@ -66,24 +66,21 @@ export default function LoginPage() {
           </Link>
         </div>
 
-        {/* Mid Content: Value Proposition & Floating Cards */}
         <div className="relative z-10 my-12 max-w-lg">
           <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-secondary-fixed text-xs font-semibold backdrop-blur-md mb-6 border border-white/10">
             <span className="w-2 h-2 rounded-full bg-secondary-fixed animate-pulse" />
-            Autumn Protocol 2024
+            Serene Clinical Protocol
           </span>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-on-primary tracking-tight leading-tight mb-4">
             Serene rhythm for your daily health.
           </h1>
           <p className="text-sm sm:text-base text-on-primary-container leading-relaxed mb-8">
-            Experience effortless prescription adherence, intelligent contraindication alerts, and
-            seamless caregiver synchronization.
+            Experience effortless prescription adherence, real-time food &amp; drug interaction
+            checks, and one-click physician visit summaries.
           </p>
 
-          {/* Floating Dose Preview Cards */}
           <div className="space-y-3.5">
-            {/* Card 1: Taken */}
             <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-2xl p-4 flex items-center justify-between shadow-lg">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-full bg-secondary-fixed/25 text-secondary-fixed flex items-center justify-center font-bold">
@@ -99,7 +96,6 @@ export default function LoginPage() {
               </span>
             </div>
 
-            {/* Card 2: Due Now */}
             <div className="bg-white/15 backdrop-blur-md border border-secondary-fixed/30 rounded-2xl p-4 flex items-center justify-between shadow-lg">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-full bg-secondary-fixed text-primary flex items-center justify-center">
@@ -117,11 +113,10 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Bottom Trust & HIPAA */}
         <div className="relative z-10 flex items-center justify-between text-xs text-on-primary-container/80 pt-6 border-t border-white/10">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-secondary-fixed text-base">lock</span>
-            <span>HIPAA Compliant &amp; 256-bit AES</span>
+            <span>Encrypted Local Session</span>
           </div>
           <span>v2.4.0 Serene</span>
         </div>
@@ -139,10 +134,12 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Social Auth Buttons */}
           <div className="grid grid-cols-2 gap-3 mb-6">
             <button
-              onClick={() => setError("Please sign in with your medical email and password.")}
+              onClick={() => {
+                setError("");
+                setInfoNotice("OAuth SSO is disabled in local mode — please sign in with your email and password.");
+              }}
               type="button"
               className="py-2.5 px-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-variant/40 flex items-center justify-center gap-2 text-xs font-bold text-on-surface transition-all cursor-pointer shadow-xs"
             >
@@ -168,7 +165,10 @@ export default function LoginPage() {
             </button>
 
             <button
-              onClick={() => router.push("/")}
+              onClick={() => {
+                setError("");
+                setInfoNotice("Apple ID SSO is disabled in local mode — please sign in with your email and password.");
+              }}
               type="button"
               className="py-2.5 px-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-variant/40 flex items-center justify-center gap-2 text-xs font-bold text-on-surface transition-all cursor-pointer shadow-xs"
             >
@@ -182,12 +182,11 @@ export default function LoginPage() {
           <div className="flex items-center gap-3 my-6">
             <div className="flex-1 h-px bg-surface-variant/40" />
             <span className="text-[11px] text-on-surface-variant uppercase font-bold tracking-wider">
-              Or with medical email
+              Or with email
             </span>
             <div className="flex-1 h-px bg-surface-variant/40" />
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-on-surface uppercase mb-2">
@@ -206,9 +205,16 @@ export default function LoginPage() {
             <div>
               <div className="flex justify-between items-center mb-2">
                 <label className="text-xs font-bold text-on-surface uppercase">Password</label>
-                <a href="#" className="text-xs text-secondary hover:underline font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setInfoNotice("If you forgot your password, you can register a new account below.");
+                  }}
+                  className="text-xs text-secondary hover:underline font-semibold cursor-pointer"
+                >
                   Forgot password?
-                </a>
+                </button>
               </div>
               <div className="relative">
                 <input
@@ -217,11 +223,12 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   className="w-full px-4 py-3 rounded-2xl bg-surface-container-lowest border border-surface-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary shadow-xs"
+                  placeholder="Enter your password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface text-xs font-bold"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface text-xs font-bold cursor-pointer"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
@@ -236,9 +243,15 @@ export default function LoginPage() {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="rounded text-secondary focus:ring-secondary"
                 />
-                <span>Remember this terminal</span>
+                <span>Remember this device</span>
               </label>
             </div>
+
+            {infoNotice && (
+              <p className="text-xs font-medium text-primary bg-secondary-fixed/20 px-3.5 py-2 rounded-xl animate-enter">
+                {infoNotice}
+              </p>
+            )}
 
             {error && (
               <p role="alert" className="text-xs font-semibold text-error bg-error-container/30 px-3.5 py-2 rounded-xl animate-enter">

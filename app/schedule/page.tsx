@@ -24,6 +24,11 @@ const PERIOD_ICONS: Record<DailyDoseSlot["period"], string> = {
   Bedtime: "bedtime",
 };
 
+function isPrnFrequency(frequency: string): boolean {
+  const lower = frequency.toLowerCase();
+  return lower.includes("prn") || lower.includes("as needed");
+}
+
 export default function SchedulePage() {
   const [medications, setMedications] = useState<DbMedication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,15 +84,25 @@ export default function SchedulePage() {
     return getWeekDays(today);
   }, [today]);
 
+  const scheduledMedications = useMemo(
+    () => medications.filter((m) => !isPrnFrequency(m.frequency)),
+    [medications]
+  );
+
+  const prnMedications = useMemo(
+    () => medications.filter((m) => isPrnFrequency(m.frequency)),
+    [medications]
+  );
+
   const dayDoses = useMemo(() => {
     if (!activeDate) return [];
-    return buildDailyDoseSlots(medications, activeDate);
-  }, [medications, activeDate]);
+    return buildDailyDoseSlots(scheduledMedications, activeDate);
+  }, [scheduledMedications, activeDate]);
 
   const weeklyStats = useMemo(() => {
     if (!today) return { totalScheduled: 0, totalTaken: 0, percent: 0, perfectDays: 0 };
-    return computeWeeklyAdherence(medications, today);
-  }, [medications, today]);
+    return computeWeeklyAdherence(scheduledMedications, today);
+  }, [scheduledMedications, today]);
 
   const totalDosesToday = dayDoses.length;
   const takenCount = dayDoses.filter((d) => d.status === "TAKEN").length;
@@ -148,6 +163,24 @@ export default function SchedulePage() {
     }
   };
 
+  const handleLogPrn = async (med: DbMedication) => {
+    const busyKey = `prn-${med.id}`;
+    if (actionBusyKey) return;
+    setActionBusyKey(busyKey);
+    try {
+      await logDose({
+        medicationId: med.id,
+        status: "TAKEN",
+      });
+      await refreshMedications();
+      showToast(`Logged PRN dose of ${med.name} (${med.dosage})`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Unable to log PRN dose");
+    } finally {
+      setActionBusyKey(null);
+    }
+  };
+
   const handleSaveNote = () => {
     if ((!clinicalNote.trim() && !selectedMood) || isSavingNote) return;
     setIsSavingNote(true);
@@ -161,10 +194,10 @@ export default function SchedulePage() {
 
   const dateHeadline = activeDate
     ? activeDate.toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    })
     : "Loading schedule...";
 
   const lowStockCount = medications.filter((m) => m.stockCount <= m.lowStockAlert).length;
@@ -175,11 +208,9 @@ export default function SchedulePage() {
       subtitle="Serene Pulse • Timely doses preserve biological rhythm"
     >
       <div className="flex flex-col w-full relative">
-        {/* Ambient atmospheric glows */}
         <div className="absolute -top-20 left-1/4 w-96 h-96 rounded-full bg-secondary-fixed/15 blur-3xl pointer-events-none -z-10" />
         <div className="absolute top-48 right-10 w-80 h-80 rounded-full bg-secondary/10 blur-3xl pointer-events-none -z-10" />
 
-        {/* Top Headline & Calendar Capsule Strip */}
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -200,7 +231,6 @@ export default function SchedulePage() {
             </p>
           </div>
 
-          {/* Weekly Pill Carousel / Date Selector */}
           <div className="bg-surface-container-lowest p-1.5 rounded-full shadow-[0_4px_20px_rgba(12,59,58,0.06)] flex items-center gap-1.5 overflow-x-auto max-w-full border border-surface-variant/40">
             {days.map((item) => {
               const isSelected = activeDate ? isSameLocalDay(item.date, activeDate) : false;
@@ -209,27 +239,24 @@ export default function SchedulePage() {
                   key={item.date.toISOString()}
                   type="button"
                   onClick={() => setSelectedDate(item.date)}
-                  className={`w-11 h-14 rounded-full flex flex-col items-center justify-center press-scale cursor-pointer ${
-                    isSelected
+                  className={`w-11 h-14 rounded-full flex flex-col items-center justify-center press-scale cursor-pointer ${isSelected
                       ? "bg-primary text-on-primary shadow-md scale-105"
                       : "text-on-surface-variant hover:bg-surface-container-high"
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`text-xs font-medium ${
-                      isSelected ? "text-secondary-fixed font-bold" : ""
-                    }`}
+                    className={`text-xs font-medium ${isSelected ? "text-secondary-fixed font-bold" : ""
+                      }`}
                   >
                     {item.day}
                   </span>
                   <span className="text-sm font-bold">{item.dateNum}</span>
                   {item.isToday && (
                     <span
-                      className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                        isSelected
+                      className={`w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected
                           ? "bg-secondary-fixed shadow-[0_0_8px_rgba(89,253,198,0.9)]"
                           : "bg-secondary"
-                      }`}
+                        }`}
                     />
                   )}
                 </button>
@@ -238,7 +265,6 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        {/* Adherence Hero Progress Ring & Stat Strip */}
         <div className="w-full bg-gradient-to-r from-primary-container via-tertiary-container to-primary-container text-on-primary rounded-3xl p-6 sm:p-8 shadow-[0_18px_36px_-8px_rgba(8,40,39,0.28)] mb-8 relative overflow-hidden">
           <div className="absolute right-0 top-0 bottom-0 w-1/3 opacity-10 pointer-events-none flex items-center justify-end pr-8">
             <span className="material-symbols-outlined text-[200px]">pill</span>
@@ -246,7 +272,6 @@ export default function SchedulePage() {
 
           <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
-              {/* Circular Progress Indicator */}
               <div className="relative w-24 h-24 flex items-center justify-center flex-shrink-0">
                 <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
                   <circle
@@ -292,7 +317,7 @@ export default function SchedulePage() {
                       ? `${spotlightDose.period} dose ${spotlightDose.status === "SNOOZED" ? "snoozed" : "pending"}`
                       : totalDosesToday > 0
                         ? "All scheduled doses handled"
-                        : "No doses scheduled"}
+                        : "No timed doses scheduled"}
                   </span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-bold text-on-primary mt-1 tracking-tight">
@@ -312,7 +337,6 @@ export default function SchedulePage() {
               </div>
             </div>
 
-            {/* Quick Log Action & Streak */}
             <div className="flex items-center gap-4 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 border-white/10 pt-4 lg:pt-0">
               <div className="text-left sm:text-right">
                 <span className="text-[11px] text-on-primary-container uppercase font-semibold block tracking-wider">
@@ -347,9 +371,7 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        {/* Main Dual-Column Canvas Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* LEFT 8-COL: TIMELINE VIEW */}
           <section className="lg:col-span-8 flex flex-col gap-4">
             {isLoading ? (
               <div className="space-y-4">
@@ -360,7 +382,7 @@ export default function SchedulePage() {
                   />
                 ))}
               </div>
-            ) : dayDoses.length === 0 ? (
+            ) : dayDoses.length === 0 && prnMedications.length === 0 ? (
               <div className="bg-surface-container-lowest rounded-2xl p-8 shadow-sm border border-surface-variant/30 text-center">
                 <div className="w-12 h-12 rounded-2xl bg-secondary-fixed/20 text-secondary flex items-center justify-center mx-auto mb-3">
                   <span className="material-symbols-outlined text-2xl">medication</span>
@@ -378,229 +400,273 @@ export default function SchedulePage() {
                 </Link>
               </div>
             ) : (
-              dayDoses.map((slot) => {
-                const isSpotlight = spotlightDose?.slotKey === slot.slotKey;
-                const icon = PERIOD_ICONS[slot.period];
+              <>
+                {dayDoses.map((slot) => {
+                  const isSpotlight = spotlightDose?.slotKey === slot.slotKey;
+                  const icon = PERIOD_ICONS[slot.period];
 
-                if (isSpotlight) {
-                  return (
-                    <div
-                      key={slot.slotKey}
-                      className={`rounded-2xl p-6 transition-all relative overflow-hidden ${
-                        slot.status === "SNOOZED"
-                          ? "bg-amber-50/70 border border-amber-300 shadow-sm"
-                          : "bg-surface-container-lowest shadow-[0_12px_28px_rgba(12,59,58,0.08)] ring-2 ring-secondary-fixed"
-                      }`}
-                    >
-                      <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-secondary-fixed/20 blur-xl pointer-events-none" />
+                  if (isSpotlight) {
+                    return (
+                      <div
+                        key={slot.slotKey}
+                        className={`rounded-2xl p-6 transition-all relative overflow-hidden ${slot.status === "SNOOZED"
+                            ? "bg-amber-50/70 border border-amber-300 shadow-sm"
+                            : "bg-surface-container-lowest shadow-[0_12px_28px_rgba(12,59,58,0.08)] ring-2 ring-secondary-fixed"
+                          }`}
+                      >
+                        <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-secondary-fixed/20 blur-xl pointer-events-none" />
 
-                      <div className="flex items-center justify-between gap-2 mb-4">
-                        <div className="flex items-center gap-2">
-                          {slot.status === "PENDING" && (
-                            <span className="w-3 h-3 rounded-full bg-secondary-fixed animate-ping" />
-                          )}
-                          <span className="text-xs uppercase tracking-wider text-secondary font-extrabold">
-                            {slot.period} • {slot.status === "SNOOZED" ? "Snoozed" : "Due Next"} ({slot.timeLabel})
+                        <div className="flex items-center justify-between gap-2 mb-4">
+                          <div className="flex items-center gap-2">
+                            {slot.status === "PENDING" && (
+                              <span className="w-3 h-3 rounded-full bg-secondary-fixed animate-ping" />
+                            )}
+                            <span className="text-xs uppercase tracking-wider text-secondary font-extrabold">
+                              {slot.period} • {slot.status === "SNOOZED" ? "Snoozed" : "Due Next"} ({slot.timeLabel})
+                            </span>
+                          </div>
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${slot.status === "SNOOZED"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-secondary-container text-on-secondary-container"
+                              }`}
+                          >
+                            {slot.status === "SNOOZED" ? "Snoozed 15 min" : "Pending Log"}
                           </span>
                         </div>
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-                            slot.status === "SNOOZED"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-secondary-container text-on-secondary-container"
-                          }`}
-                        >
-                          {slot.status === "SNOOZED" ? "Snoozed 15 min" : "Pending Log"}
-                        </span>
-                      </div>
 
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
-                        <div className="flex items-center gap-4">
-                          <div className="w-14 h-14 rounded-2xl bg-secondary-fixed/30 text-primary flex items-center justify-center flex-shrink-0 shadow-inner">
-                            <span className="material-symbols-outlined text-3xl">{icon}</span>
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                          <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 rounded-2xl bg-secondary-fixed/30 text-primary flex items-center justify-center flex-shrink-0 shadow-inner">
+                              <span className="material-symbols-outlined text-3xl">{icon}</span>
+                            </div>
+                            <div>
+                              <h3 className="text-xl font-bold text-primary tracking-tight">
+                                {slot.name}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-2 mt-1">
+                                <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface text-xs font-medium">
+                                  {slot.dosage}
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface text-xs font-medium">
+                                  {slot.frequency}
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface text-xs font-medium">
+                                  {slot.instructions}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                          <div>
-                            <h3 className="text-xl font-bold text-primary tracking-tight">
-                              {slot.name}
-                            </h3>
-                            <div className="flex flex-wrap items-center gap-2 mt-1">
-                              <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface text-xs font-medium">
-                                {slot.dosage}
-                              </span>
-                              <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface text-xs font-medium">
-                                {slot.frequency}
-                              </span>
-                              <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface text-xs font-medium">
-                                {slot.instructions}
-                              </span>
+
+                          <div className="hidden sm:flex items-center gap-3 bg-surface-container-low px-4 py-2 rounded-2xl border border-surface-variant/40">
+                            <span className="material-symbols-outlined text-secondary text-2xl">
+                              inventory_2
+                            </span>
+                            <div className="text-xs">
+                              <p className="font-bold text-on-surface">{slot.stockCount} units left</p>
+                              <p className="text-on-surface-variant">
+                                {slot.stockCount <= slot.lowStockAlert ? "Low supply alert" : "Stock healthy"}
+                              </p>
                             </div>
                           </div>
                         </div>
 
-                        <div className="hidden sm:flex items-center gap-3 bg-surface-container-low px-4 py-2 rounded-2xl border border-surface-variant/40">
-                          <span className="material-symbols-outlined text-secondary text-2xl">
-                            inventory_2
-                          </span>
-                          <div className="text-xs">
-                            <p className="font-bold text-on-surface">{slot.stockCount} units left</p>
-                            <p className="text-on-surface-variant">
-                              {slot.stockCount <= slot.lowStockAlert ? "Low supply alert" : "Stock healthy"}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Prompt Action Group */}
-                      <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-outline-variant/20">
-                        <ActionButton
-                          type="button"
-                          isLoading={actionBusyKey === `${slot.slotKey}-TAKEN`}
-                          loadingLabel="Logging..."
-                          disabled={actionBusyKey !== null}
-                          onClick={() => void handleDoseAction(slot, "TAKEN")}
-                          className="flex-1 min-w-[140px] h-11 rounded-full bg-primary text-on-primary font-bold hover:bg-primary-container flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-secondary-fixed text-lg">
-                            check_circle
-                          </span>
-                          <span>Take Dose</span>
-                        </ActionButton>
-                        <button
-                          type="button"
-                          disabled={actionBusyKey !== null}
-                          onClick={() => void handleDoseAction(slot, "PENDING", true)}
-                          className="px-5 h-11 rounded-full bg-surface-container text-on-surface hover:bg-surface-container-high text-sm font-semibold flex items-center gap-2 press-scale cursor-pointer disabled:opacity-50"
-                        >
-                          <span className="material-symbols-outlined text-base">snooze</span>
-                          <span>Snooze 15m</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionBusyKey !== null}
-                          onClick={() => void handleDoseAction(slot, "SKIPPED")}
-                          className="px-4 h-11 rounded-full text-on-surface-variant hover:text-error hover:bg-error-container/20 text-sm font-semibold flex items-center gap-1 press-scale cursor-pointer disabled:opacity-50"
-                        >
-                          <span className="material-symbols-outlined text-base">block</span>
-                          <span>Skip</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={slot.slotKey}
-                    className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-surface-variant/30 hover:shadow-md transition-shadow relative overflow-hidden"
-                  >
-                    {slot.status === "TAKEN" && (
-                      <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-secondary" />
-                    )}
-                    {slot.status === "SNOOZED" && (
-                      <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-500" />
-                    )}
-                    {slot.status === "SKIPPED" && (
-                      <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-error" />
-                    )}
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pl-2">
-                      <div className="flex items-start gap-4">
-                        <div
-                          className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${
-                            slot.status === "TAKEN"
-                              ? "bg-secondary/10 text-secondary"
-                              : "bg-surface-container text-on-surface-variant"
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-2xl">{icon}</span>
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={`text-xs uppercase tracking-wider font-bold ${
-                                slot.status === "TAKEN" ? "text-secondary" : "text-on-surface-variant"
-                              }`}
-                            >
-                              {slot.period} • {slot.timeLabel}
+                        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-outline-variant/20">
+                          <ActionButton
+                            type="button"
+                            isLoading={actionBusyKey === `${slot.slotKey}-TAKEN`}
+                            loadingLabel="Logging..."
+                            disabled={actionBusyKey !== null}
+                            onClick={() => void handleDoseAction(slot, "TAKEN")}
+                            className="flex-1 min-w-[140px] h-11 rounded-full bg-primary text-on-primary font-bold hover:bg-primary-container flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-secondary-fixed text-lg">
+                              check_circle
                             </span>
-                            {slot.status === "TAKEN" && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed/25 text-primary text-xs font-semibold flex items-center gap-1">
-                                <span className="material-symbols-outlined text-xs">check</span>{" "}
-                                Taken {slot.takenAt ? formatTimeLabel(slot.takenAt) : "Logged"}
-                              </span>
-                            )}
-                            {slot.status === "SNOOZED" && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
-                                Snoozed 15m
-                              </span>
-                            )}
-                            {slot.status === "SKIPPED" && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-xs font-semibold">
-                                Skipped
-                              </span>
-                            )}
-                            {slot.status === "PENDING" && (
-                              <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-semibold">
-                                Scheduled
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="text-lg font-bold text-on-surface mt-0.5">{slot.name}</h3>
-                          <p className="text-sm text-on-surface-variant">
-                            {slot.dosage} • {slot.frequency} • {slot.instructions}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-wrap justify-end">
-                        {slot.status === "TAKEN" || slot.status === "SKIPPED" ? (
+                            <span>Take Dose</span>
+                          </ActionButton>
                           <button
                             type="button"
                             disabled={actionBusyKey !== null}
-                            onClick={() => void handleDoseAction(slot, "PENDING")}
-                            className="px-4 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold press-scale cursor-pointer disabled:opacity-50"
+                            onClick={() => void handleDoseAction(slot, "PENDING", true)}
+                            className="px-5 h-11 rounded-full bg-surface-container text-on-surface hover:bg-surface-container-high text-sm font-semibold flex items-center gap-2 press-scale cursor-pointer disabled:opacity-50"
                           >
-                            Undo
+                            <span className="material-symbols-outlined text-base">snooze</span>
+                            <span>Snooze 15m</span>
                           </button>
-                        ) : (
-                          <>
+                          <button
+                            type="button"
+                            disabled={actionBusyKey !== null}
+                            onClick={() => void handleDoseAction(slot, "SKIPPED")}
+                            className="px-4 h-11 rounded-full text-on-surface-variant hover:text-error hover:bg-error-container/20 text-sm font-semibold flex items-center gap-1 press-scale cursor-pointer disabled:opacity-50"
+                          >
+                            <span className="material-symbols-outlined text-base">block</span>
+                            <span>Skip</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={slot.slotKey}
+                      className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-surface-variant/30 hover:shadow-md transition-shadow relative overflow-hidden"
+                    >
+                      {slot.status === "TAKEN" && (
+                        <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-secondary" />
+                      )}
+                      {slot.status === "SNOOZED" && (
+                        <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-500" />
+                      )}
+                      {slot.status === "SKIPPED" && (
+                        <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-error" />
+                      )}
+
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pl-2">
+                        <div className="flex items-start gap-4">
+                          <div
+                            className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${slot.status === "TAKEN"
+                                ? "bg-secondary/10 text-secondary"
+                                : "bg-surface-container text-on-surface-variant"
+                              }`}
+                          >
+                            <span className="material-symbols-outlined text-2xl">{icon}</span>
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`text-xs uppercase tracking-wider font-bold ${slot.status === "TAKEN" ? "text-secondary" : "text-on-surface-variant"
+                                  }`}
+                              >
+                                {slot.period} • {slot.timeLabel}
+                              </span>
+                              {slot.status === "TAKEN" && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed/25 text-primary text-xs font-semibold flex items-center gap-1">
+                                  <span className="material-symbols-outlined text-xs">check</span>{" "}
+                                  Taken {slot.takenAt ? formatTimeLabel(slot.takenAt) : "Logged"}
+                                </span>
+                              )}
+                              {slot.status === "SNOOZED" && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
+                                  Snoozed 15m
+                                </span>
+                              )}
+                              {slot.status === "SKIPPED" && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-xs font-semibold">
+                                  Skipped
+                                </span>
+                              )}
+                              {slot.status === "PENDING" && (
+                                <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-semibold">
+                                  Scheduled
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="text-lg font-bold text-on-surface mt-0.5">{slot.name}</h3>
+                            <p className="text-sm text-on-surface-variant">
+                              {slot.dosage} • {slot.frequency} • {slot.instructions}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap justify-end">
+                          {slot.status === "TAKEN" || slot.status === "SKIPPED" ? (
                             <button
                               type="button"
                               disabled={actionBusyKey !== null}
-                              onClick={() => void handleDoseAction(slot, "TAKEN")}
-                              className="px-4 py-2 rounded-full bg-primary text-on-primary hover:bg-primary-container text-xs font-bold press-scale cursor-pointer disabled:opacity-50"
+                              onClick={() => void handleDoseAction(slot, "PENDING")}
+                              className="px-4 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold press-scale cursor-pointer disabled:opacity-50"
                             >
-                              Take
+                              Undo
                             </button>
-                            <button
-                              type="button"
-                              disabled={actionBusyKey !== null}
-                              onClick={() => void handleDoseAction(slot, "PENDING", true)}
-                              className="px-3.5 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold press-scale cursor-pointer disabled:opacity-50"
-                            >
-                              Snooze 15m
-                            </button>
-                            <button
-                              type="button"
-                              disabled={actionBusyKey !== null}
-                              onClick={() => void handleDoseAction(slot, "SKIPPED")}
-                              className="px-3.5 py-2 rounded-full text-on-surface-variant hover:text-error hover:bg-error-container/20 text-xs font-semibold press-scale cursor-pointer disabled:opacity-50"
-                            >
-                              Skip
-                            </button>
-                          </>
-                        )}
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                disabled={actionBusyKey !== null}
+                                onClick={() => void handleDoseAction(slot, "TAKEN")}
+                                className="px-4 py-2 rounded-full bg-primary text-on-primary hover:bg-primary-container text-xs font-bold press-scale cursor-pointer disabled:opacity-50"
+                              >
+                                Take
+                              </button>
+                              <button
+                                type="button"
+                                disabled={actionBusyKey !== null}
+                                onClick={() => void handleDoseAction(slot, "PENDING", true)}
+                                className="px-3.5 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold press-scale cursor-pointer disabled:opacity-50"
+                              >
+                                Snooze 15m
+                              </button>
+                              <button
+                                type="button"
+                                disabled={actionBusyKey !== null}
+                                onClick={() => void handleDoseAction(slot, "SKIPPED")}
+                                className="px-3.5 py-2 rounded-full text-on-surface-variant hover:text-error hover:bg-error-container/20 text-xs font-semibold press-scale cursor-pointer disabled:opacity-50"
+                              >
+                                Skip
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
+                  );
+                })}
+
+                {prnMedications.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-outline-variant/30 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-base text-secondary">
+                          healing
+                        </span>
+                        <span>As Needed (PRN) Medications</span>
+                      </span>
+                      <span className="text-[11px] text-on-surface-variant">
+                        Log only when taken
+                      </span>
+                    </div>
+
+                    {prnMedications.map((med) => (
+                      <div
+                        key={med.id}
+                        className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-surface-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-on-surface text-base">{med.name}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-secondary-fixed/20 text-primary text-[10px] font-bold">
+                              PRN
+                            </span>
+                          </div>
+                          <p className="text-xs text-on-surface-variant mt-0.5">
+                            {med.dosage} • {med.instructions || "Take as needed"} • {med.stockCount} units left
+                          </p>
+                        </div>
+
+                        <ActionButton
+                          type="button"
+                          isLoading={actionBusyKey === `prn-${med.id}`}
+                          loadingLabel="Logging..."
+                          disabled={actionBusyKey !== null}
+                          onClick={() => void handleLogPrn(med)}
+                          className="px-4 py-2 rounded-full bg-surface-container hover:bg-primary hover:text-on-primary text-on-surface text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start sm:self-center"
+                        >
+                          <span className="material-symbols-outlined text-sm text-secondary">
+                            add_task
+                          </span>
+                          <span>Log PRN Dose</span>
+                        </ActionButton>
+                      </div>
+                    ))}
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </section>
 
-          {/* RIGHT 4-COL: HEALTH TELEMETRY & CAREGIVER SIDEBAR */}
           <aside className="lg:col-span-4 flex flex-col gap-6">
-            {/* Hydration Tracker Module */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2.5">
@@ -617,7 +683,6 @@ export default function SchedulePage() {
                 Vital for optimal absorption of your morning and evening prescriptions.
               </p>
 
-              {/* 8 Water Glasses Visual Bar */}
               <div className="grid grid-cols-8 gap-1.5 mb-3">
                 {glasses.map((filled, idx) => (
                   <button
@@ -625,11 +690,10 @@ export default function SchedulePage() {
                     type="button"
                     onClick={() => toggleGlass(idx)}
                     title={`Glass ${idx + 1}: 250ml (${filled ? "Logged" : "Click to log"})`}
-                    className={`h-11 rounded-full flex items-center justify-center press-scale cursor-pointer ${
-                      filled
+                    className={`h-11 rounded-full flex items-center justify-center press-scale cursor-pointer ${filled
                         ? "bg-secondary-fixed text-primary hover:scale-105 shadow-sm"
                         : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high"
-                    }`}
+                      }`}
                   >
                     <span className="material-symbols-outlined text-base">
                       {filled ? "water_drop" : "add"}
@@ -650,7 +714,6 @@ export default function SchedulePage() {
               </div>
             </div>
 
-            {/* Quick Symptom & Mood Note Logger */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2.5">
@@ -662,7 +725,6 @@ export default function SchedulePage() {
                 <span className="text-xs text-on-surface-variant">Self-report</span>
               </div>
 
-              {/* Mood Pills */}
               <div className="grid grid-cols-4 gap-1.5 mb-3">
                 {["Energetic", "Normal", "Mild Nausea", "Fatigue"].map((mood) => {
                   const isActive = selectedMood === mood;
@@ -671,11 +733,10 @@ export default function SchedulePage() {
                       key={mood}
                       type="button"
                       onClick={() => setSelectedMood(mood)}
-                      className={`py-1.5 px-1 rounded-full text-xs font-semibold press-scale text-center cursor-pointer ${
-                        isActive
+                      className={`py-1.5 px-1 rounded-full text-xs font-semibold press-scale text-center cursor-pointer ${isActive
                           ? "bg-primary text-on-primary shadow-sm"
                           : "bg-surface-container hover:bg-surface-container-high text-on-surface-variant"
-                      }`}
+                        }`}
                     >
                       {mood}
                     </button>
@@ -706,7 +767,6 @@ export default function SchedulePage() {
               </div>
             </div>
 
-            {/* Regimen Telemetry Sync Card */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2.5">

@@ -31,6 +31,8 @@ interface MedicationView {
   totalLogs: number;
   supplyCurrent: number;
   supplyTotal: number;
+  daysLeftLabel: string;
+  isLowRunway: boolean;
   lowStockAlert: number;
   isCritical: boolean;
   category: "Active" | "Low Supply" | "Critical" | "PRN";
@@ -39,6 +41,13 @@ interface MedicationView {
   createdAtLabel: string;
   lastTakenLabel: string | null;
   latestRefillLabel: string | null;
+}
+
+interface SafetyTipState {
+  loading: boolean;
+  hasInteraction: boolean;
+  summary: string;
+  foodTimingTip: string;
 }
 
 function parseScheduleTimes(raw: string): string[] {
@@ -74,6 +83,15 @@ function formatDateTimeLabel(value: Date | string): string {
   });
 }
 
+function getDailyDoseCount(frequency: string, scheduleTimesCount: number): number | null {
+  const lower = frequency.toLowerCase();
+  if (lower.includes("prn") || lower.includes("as needed")) return null;
+  if (lower.includes("3x") || lower.includes("three") || lower.includes("tds")) return 3;
+  if (lower.includes("twice") || lower.includes("2x") || lower.includes("bd")) return 2;
+  if (scheduleTimesCount > 1) return scheduleTimesCount;
+  return 1;
+}
+
 function mapMedication(med: DbMedication): MedicationView {
   const scheduleTimes = parseScheduleTimes(med.scheduleTimes);
   const schedule =
@@ -89,6 +107,19 @@ function mapMedication(med: DbMedication): MedicationView {
   const isPrn =
     med.frequency.toLowerCase().includes("prn") ||
     med.frequency.toLowerCase().includes("as needed");
+
+  const dailyDoses = getDailyDoseCount(med.frequency, scheduleTimes.length);
+  const estimatedDays =
+    dailyDoses && dailyDoses > 0 ? Math.floor(med.stockCount / dailyDoses) : null;
+
+  const daysLeftLabel =
+    estimatedDays === null
+      ? "PRN supply"
+      : estimatedDays <= 0
+        ? "Out today"
+        : `~${estimatedDays} day${estimatedDays === 1 ? "" : "s"} left`;
+
+  const isLowRunway = estimatedDays !== null && estimatedDays <= 5;
 
   const category: MedicationView["category"] = isLowSupply
     ? "Low Supply"
@@ -120,6 +151,8 @@ function mapMedication(med: DbMedication): MedicationView {
     totalLogs,
     supplyCurrent: med.stockCount,
     supplyTotal: Math.max(med.stockCount, 30),
+    daysLeftLabel,
+    isLowRunway,
     lowStockAlert: med.lowStockAlert,
     isCritical: med.isCritical,
     category,
@@ -155,6 +188,7 @@ export default function MedicationsPage() {
   const [archiveCondition, setArchiveCondition] = useState("");
   const [archiveNotes, setArchiveNotes] = useState("");
   const [loggedDoses, setLoggedDoses] = useState<Record<string, boolean>>({});
+  const [safetyTips, setSafetyTips] = useState<Record<string, SafetyTipState>>({});
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -235,6 +269,57 @@ export default function MedicationsPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedMed]);
+
+  const checkMedicationSafety = async (med: MedicationView) => {
+    if (safetyTips[med.id]?.loading) return;
+    setSafetyTips((prev) => ({
+      ...prev,
+      [med.id]: {
+        loading: true,
+        hasInteraction: false,
+        summary: "",
+        foodTimingTip: "",
+      },
+    }));
+
+    try {
+      const res = await fetch("/api/medications/interactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          medicationName: med.name,
+          dosage: med.dosage,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSafetyTips((prev) => ({
+          ...prev,
+          [med.id]: {
+            loading: false,
+            hasInteraction: Boolean(data.hasInteraction),
+            summary: data.summary || "",
+            foodTimingTip:
+              data.foodTimingTip ||
+              `Follow label guidance (${med.instructions}) with a full glass of water.`,
+          },
+        }));
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+
+    setSafetyTips((prev) => ({
+      ...prev,
+      [med.id]: {
+        loading: false,
+        hasInteraction: false,
+        summary: "",
+        foodTimingTip: `Follow label guidance (${med.instructions}) with a full glass of water.`,
+      },
+    }));
+  };
 
   const activeScanDraft =
     scanIndex < scanQueue.length ? scanQueue[scanIndex] : null;
@@ -458,8 +543,8 @@ export default function MedicationsPage() {
                     type="button"
                     onClick={() => setSelectedCategory(cat.label)}
                     className={`px-4 py-2 rounded-full text-xs font-bold press-scale whitespace-nowrap cursor-pointer ${isActive
-                        ? "bg-primary text-on-primary shadow-sm"
-                        : "bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high border border-surface-variant/40"
+                      ? "bg-primary text-on-primary shadow-sm"
+                      : "bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high border border-surface-variant/40"
                       }`}
                   >
                     {cat.label} ({cat.count})
@@ -517,7 +602,7 @@ export default function MedicationsPage() {
                 <p className="text-sm font-bold text-amber-950">
                   Attention Required: {urgentMed.name} {urgentMed.dosage} has{" "}
                   {urgentMed.supplyCurrent} unit
-                  {urgentMed.supplyCurrent === 1 ? "" : "s"} remaining.
+                  {urgentMed.supplyCurrent === 1 ? "" : "s"} remaining ({urgentMed.daysLeftLabel}).
                 </p>
                 <p className="text-xs text-amber-900/80 mt-0.5">
                   Low-stock threshold is {urgentMed.lowStockAlert} units. Inspect details or plan a refill soon.
@@ -616,13 +701,14 @@ export default function MedicationsPage() {
                 Math.max(0, Math.round((med.supplyCurrent / med.supplyTotal) * 100))
               );
               const isLogged = loggedDoses[med.id];
+              const tip = safetyTips[med.id];
 
               return (
                 <div
                   key={med.id}
                   className={`bg-surface-container-lowest rounded-3xl p-6 shadow-sm border transition-all hover:shadow-md flex flex-col justify-between ${isUrgent
-                      ? "border-red-300 ring-1 ring-red-200"
-                      : "border-surface-variant/40"
+                    ? "border-red-300 ring-1 ring-red-200"
+                    : "border-surface-variant/40"
                     }`}
                 >
                   <div>
@@ -652,10 +738,10 @@ export default function MedicationsPage() {
 
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isUrgent
-                            ? "bg-red-100 text-red-800 animate-pulse"
-                            : med.refillStatus === "auto"
-                              ? "bg-secondary-fixed/30 text-primary"
-                              : "bg-surface-container text-on-surface-variant"
+                          ? "bg-red-100 text-red-800 animate-pulse"
+                          : med.refillStatus === "auto"
+                            ? "bg-secondary-fixed/30 text-primary"
+                            : "bg-surface-container text-on-surface-variant"
                           }`}
                       >
                         {isUrgent
@@ -684,16 +770,53 @@ export default function MedicationsPage() {
                       )}
                     </div>
 
+                    {tip && !tip.loading && (
+                      <div
+                        className={`mb-4 p-3 rounded-2xl border text-[11px] leading-relaxed ${tip.hasInteraction
+                            ? "bg-amber-50/90 border-amber-300 text-amber-950"
+                            : "bg-secondary-fixed/15 border-secondary/30 text-on-surface"
+                          }`}
+                      >
+                        <div className="flex items-center justify-between font-bold mb-1">
+                          <span className="flex items-center gap-1 text-primary">
+                            <span className="material-symbols-outlined text-sm text-secondary">
+                              {tip.hasInteraction ? "health_and_safety" : "spa"}
+                            </span>
+                            <span>
+                              {tip.hasInteraction ? "Interaction Note" : "Food & Timing Tip"}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSafetyTips((prev) => {
+                                const next = { ...prev };
+                                delete next[med.id];
+                                return next;
+                              })
+                            }
+                            className="text-[10px] text-on-surface-variant hover:text-on-surface cursor-pointer"
+                          >
+                            Hide
+                          </button>
+                        </div>
+                        {tip.hasInteraction && tip.summary && (
+                          <p className="mb-1 text-amber-950">{tip.summary}</p>
+                        )}
+                        <p className="text-on-surface-variant">{tip.foodTimingTip}</p>
+                      </div>
+                    )}
+
                     <div className="mb-4">
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="text-on-surface-variant font-medium">
-                          Supply: {med.supplyCurrent} / {med.supplyTotal} units
+                          Supply: {med.supplyCurrent} units
                         </span>
                         <span
-                          className={`font-bold ${isUrgent ? "text-error" : "text-secondary"
+                          className={`font-bold ${isUrgent || med.isLowRunway ? "text-error" : "text-secondary"
                             }`}
                         >
-                          {percentRemaining}% left
+                          {med.daysLeftLabel} ({percentRemaining}%)
                         </span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
@@ -713,8 +836,8 @@ export default function MedicationsPage() {
                       loadingLabel="Logging..."
                       onClick={() => handleQuickLog(med.id, med.name)}
                       className={`flex-1 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${isLogged
-                          ? "bg-secondary text-on-secondary"
-                          : "bg-surface-container hover:bg-surface-container-high text-on-surface"
+                        ? "bg-secondary text-on-secondary"
+                        : "bg-surface-container hover:bg-surface-container-high text-on-surface"
                         }`}
                     >
                       <span className="material-symbols-outlined text-sm">
@@ -724,8 +847,20 @@ export default function MedicationsPage() {
                     </ActionButton>
                     <button
                       type="button"
+                      onClick={() => void checkMedicationSafety(med)}
+                      disabled={tip?.loading}
+                      title="Check food timing & cabinet interactions"
+                      className="px-3 py-2.5 rounded-full bg-secondary-fixed/25 hover:bg-secondary-fixed/40 text-primary press-scale text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                    >
+                      <span className="material-symbols-outlined text-sm text-secondary">
+                        spa
+                      </span>
+                      <span>{tip?.loading ? "..." : "Food Check"}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setSelectedMed(med)}
-                      className="px-4 py-2.5 rounded-full bg-surface-container hover:bg-primary hover:text-on-primary text-on-surface press-scale text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      className="px-3.5 py-2.5 rounded-full bg-surface-container hover:bg-primary hover:text-on-primary text-on-surface press-scale text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <span>Details</span>
                       <span className="material-symbols-outlined text-xs">
@@ -749,7 +884,7 @@ export default function MedicationsPage() {
                     <th className="py-4 px-6">Medication</th>
                     <th className="py-4 px-4">Dosage</th>
                     <th className="py-4 px-4">Schedule</th>
-                    <th className="py-4 px-4">Supply Remaining</th>
+                    <th className="py-4 px-4">Supply &amp; Runway</th>
                     <th className="py-4 px-4">Adherence</th>
                     <th className="py-4 px-4">Status</th>
                     <th className="py-4 px-6 text-right">Actions</th>
@@ -781,7 +916,7 @@ export default function MedicationsPage() {
                         <td className="py-4 px-4 max-w-xs truncate">{med.schedule}</td>
                         <td className="py-4 px-4 font-semibold">
                           <span className={isUrgent ? "text-error font-bold" : ""}>
-                            {med.supplyCurrent} / {med.supplyTotal} units
+                            {med.supplyCurrent} units ({med.daysLeftLabel})
                           </span>
                         </td>
                         <td className="py-4 px-4">
@@ -792,8 +927,8 @@ export default function MedicationsPage() {
                         <td className="py-4 px-4">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isUrgent
-                                ? "bg-red-100 text-red-800"
-                                : "bg-surface-container text-on-surface-variant"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-surface-container text-on-surface-variant"
                               }`}
                           >
                             {isUrgent ? "Low Supply" : "Active"}
@@ -877,10 +1012,10 @@ export default function MedicationsPage() {
                     </div>
                     <div className="bg-surface-container-low p-3 rounded-2xl text-center">
                       <span className="text-[10px] text-on-surface-variant uppercase font-semibold block">
-                        Units Left
+                        Runway
                       </span>
                       <span className="text-sm font-bold text-primary">
-                        {selectedMed.supplyCurrent}
+                        {selectedMed.daysLeftLabel}
                       </span>
                     </div>
                   </div>
@@ -904,6 +1039,41 @@ export default function MedicationsPage() {
                       </p>
                     </div>
 
+                    <div className="bg-surface-container-low p-4 rounded-2xl border border-surface-variant/30 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs uppercase font-bold text-primary tracking-wider flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-base text-secondary">
+                            spa
+                          </span>
+                          <span>Food &amp; Cabinet Safety</span>
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => void checkMedicationSafety(selectedMed)}
+                          className="text-[11px] font-bold text-secondary hover:underline cursor-pointer"
+                        >
+                          {safetyTips[selectedMed.id]?.loading ? "Checking..." : "Run Check"}
+                        </button>
+                      </div>
+                      {safetyTips[selectedMed.id] && !safetyTips[selectedMed.id].loading ? (
+                        <div className="text-xs space-y-1">
+                          {safetyTips[selectedMed.id].hasInteraction &&
+                            safetyTips[selectedMed.id].summary && (
+                              <p className="text-amber-900 font-semibold">
+                                {safetyTips[selectedMed.id].summary}
+                              </p>
+                            )}
+                          <p className="text-on-surface-variant">
+                            {safetyTips[selectedMed.id].foodTimingTip}
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-on-surface-variant">
+                          Click &ldquo;Run Check&rdquo; to inspect food timing and interactions with other cabinet medications.
+                        </p>
+                      )}
+                    </div>
+
                     <div>
                       <h4 className="text-xs uppercase font-bold text-on-surface-variant tracking-wider mb-1">
                         Dose History
@@ -921,7 +1091,7 @@ export default function MedicationsPage() {
                         Inventory & Refill Status
                       </h4>
                       <p className="text-sm text-on-surface">
-                        Alert threshold: {selectedMed.lowStockAlert} units
+                        {selectedMed.supplyCurrent} units remaining • Alert at {selectedMed.lowStockAlert} units
                       </p>
                       <p className="text-xs text-on-surface-variant">
                         Added {selectedMed.createdAtLabel}

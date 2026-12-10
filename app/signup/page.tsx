@@ -10,10 +10,12 @@ export default function SignUpPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [infoNotice, setInfoNotice] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,6 +30,7 @@ export default function SignUpPage() {
     }
     setTermsError(false);
     setError("");
+    setInfoNotice("");
     setIsLoading(true);
     try {
       const res = await fetch("/api/auth/signup", {
@@ -53,13 +56,11 @@ export default function SignUpPage() {
     <div className="min-h-screen bg-surface flex flex-col lg:flex-row">
       {/* LEFT COLUMN: Brand Story & Features */}
       <div className="w-full lg:w-1/2 bg-gradient-to-br from-primary-container via-[#082827] to-primary p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden text-on-primary">
-        {/* Ambient atmospheric glows */}
         <div className="absolute top-1/3 -left-20 w-80 h-80 rounded-full bg-secondary-fixed/20 blur-3xl pointer-events-none" />
         <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-secondary/15 blur-3xl pointer-events-none" />
 
-        {/* Top Brand Identity */}
         <div className="relative z-10 flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-3 group">
+          <Link href="/login" className="flex items-center gap-3 group">
             <div className="w-10 h-10 rounded-full bg-surface-container-lowest flex items-center justify-center shadow-md">
               <span className="material-symbols-outlined text-secondary text-2xl group-hover:scale-110 transition-transform">
                 medication
@@ -76,28 +77,26 @@ export default function SignUpPage() {
           </Link>
         </div>
 
-        {/* Mid Content */}
         <div className="relative z-10 my-12 max-w-lg">
           <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-secondary-fixed text-xs font-semibold backdrop-blur-md mb-6 border border-white/10">
             <span className="w-2 h-2 rounded-full bg-secondary-fixed animate-pulse" />
-            Patient Clinical Onboarding
+            Personal Health Companion
           </span>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-on-primary tracking-tight leading-tight mb-4">
             Start your journey to effortless medication adherence.
           </h1>
           <p className="text-sm sm:text-base text-on-primary-container leading-relaxed mb-8">
-            Join thousands of patients maintaining perfect therapy consistency with intelligent
-            dose scheduling and automated pharmacy fulfillment.
+            Manage prescriptions, scan tablet strips with AI, check food &amp; drug interactions, and
+            generate doctor-ready visit summaries in one place.
           </p>
 
-          {/* Feature List with Pill Checks */}
           <div className="space-y-3.5">
             {[
-              "Intelligent dose notifications adapted to your bio-rhythm",
-              "Real-time food and drug interaction warnings (FDA Orange Book)",
-              "Automated 90-day refill dispatch with preferred pharmacies",
-              "Caregiver synchronization with emergency escalations",
+              "Intelligent dose notifications adapted to your daily schedule",
+              "Real-time food and cabinet drug interaction guidance",
+              "AI prescription & strip scanner with auto-populated doses",
+              "One-click printable Physician Visit Summary",
             ].map((feat, idx) => (
               <div key={idx} className="flex items-center gap-3 text-xs sm:text-sm text-on-primary">
                 <span className="w-6 h-6 rounded-full bg-secondary-fixed/20 text-secondary-fixed flex items-center justify-center text-xs font-bold shrink-0">
@@ -109,13 +108,12 @@ export default function SignUpPage() {
           </div>
         </div>
 
-        {/* Bottom Trust */}
         <div className="relative z-10 flex items-center justify-between text-xs text-on-primary-container/80 pt-6 border-t border-white/10">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-secondary-fixed text-base">verified</span>
-            <span>HIPAA Compliant &amp; SOC-2 Certified</span>
+            <span>Private Personal Health Vault</span>
           </div>
-          <span>Free Patient Account</span>
+          <span>Free Account</span>
         </div>
       </div>
 
@@ -127,14 +125,16 @@ export default function SignUpPage() {
               Create an account
             </h2>
             <p className="text-xs sm:text-sm text-on-surface-variant">
-              Set up your profile to sync prescriptions, schedule daily doses, and link caregivers.
+              Set up your profile to track prescriptions, daily doses, and bottle supply.
             </p>
           </div>
 
-          {/* Social Auth */}
           <div className="grid grid-cols-2 gap-3 mb-6">
             <button
-              onClick={() => router.push("/")}
+              onClick={() => {
+                setError("");
+                setInfoNotice("OAuth SSO is disabled in local mode — create your account with email below.");
+              }}
               type="button"
               className="py-2.5 px-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-variant/40 flex items-center justify-center gap-2 text-xs font-bold text-on-surface transition-all cursor-pointer shadow-xs"
             >
@@ -160,7 +160,10 @@ export default function SignUpPage() {
             </button>
 
             <button
-              onClick={() => router.push("/")}
+              onClick={() => {
+                setError("");
+                setInfoNotice("Apple ID SSO is disabled in local mode — create your account with email below.");
+              }}
               type="button"
               className="py-2.5 px-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-variant/40 flex items-center justify-center gap-2 text-xs font-bold text-on-surface transition-all cursor-pointer shadow-xs"
             >
@@ -179,7 +182,6 @@ export default function SignUpPage() {
             <div className="flex-1 h-px bg-surface-variant/40" />
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-on-surface uppercase mb-2">
@@ -191,7 +193,7 @@ export default function SignUpPage() {
                 onChange={(e) => setFullName(e.target.value)}
                 required
                 className="w-full px-4 py-3 rounded-2xl bg-surface-container-lowest border border-surface-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary shadow-xs"
-                placeholder="Robert Fox"
+                placeholder="e.g. M Nithin"
               />
             </div>
 
@@ -213,14 +215,23 @@ export default function SignUpPage() {
               <label className="block text-xs font-bold text-on-surface uppercase mb-2">
                 Create Password
               </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full px-4 py-3 rounded-2xl bg-surface-container-lowest border border-surface-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary shadow-xs"
-                placeholder="At least 8 characters"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="w-full px-4 py-3 rounded-2xl bg-surface-container-lowest border border-surface-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary shadow-xs"
+                  placeholder="At least 8 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface text-xs font-bold cursor-pointer"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
 
             <div className="flex items-start gap-2 pt-2 text-xs">
@@ -235,21 +246,19 @@ export default function SignUpPage() {
                 className="mt-0.5 rounded text-secondary focus:ring-secondary cursor-pointer"
               />
               <label htmlFor="terms" className="text-on-surface-variant leading-relaxed cursor-pointer">
-                I agree to the{" "}
-                <a href="#" className="text-secondary font-bold hover:underline">
-                  Terms of Service
-                </a>{" "}
-                and acknowledge the{" "}
-                <a href="#" className="text-secondary font-bold hover:underline">
-                  HIPAA Privacy Notice
-                </a>
-                .
+                I understand Tabura is a personal medication reminder companion and does not replace professional medical advice.
               </label>
             </div>
 
             {termsError && (
               <p role="alert" className="text-xs font-semibold text-error bg-error-container/30 px-3.5 py-2 rounded-xl animate-enter">
-                Please accept the Terms of Service and HIPAA Privacy Notice to continue.
+                Please confirm the acknowledgment checkbox to continue.
+              </p>
+            )}
+
+            {infoNotice && (
+              <p className="text-xs font-medium text-primary bg-secondary-fixed/20 px-3.5 py-2 rounded-xl animate-enter">
+                {infoNotice}
               </p>
             )}
 

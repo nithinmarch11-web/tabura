@@ -54,8 +54,6 @@ export default function AppShell({
 
   const handleAddMedication = (newMed: { name: string; dosage: string }) => {
     if (typeof window !== "undefined") {
-      const existing = JSON.parse(localStorage.getItem("tabura_medications") || "[]");
-      localStorage.setItem("tabura_medications", JSON.stringify([...existing, newMed]));
       window.dispatchEvent(new Event("tabura_med_added"));
     }
     setAddedToast(`${newMed.name} (${newMed.dosage}) added to regimen`);

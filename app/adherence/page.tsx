@@ -127,7 +127,6 @@ function computeStreaks(allLogs: DbDoseLog[], today: Date) {
     return { activeStreak: 0, recordStreak: 0 };
   }
 
-  // Active streak: consecutive perfect days ending today (or yesterday if today has no logs yet)
   let activeStreak = 0;
   const todayStart = startOfLocalDay(today);
   const todayKey = toDayKey(todayStart);
@@ -146,7 +145,6 @@ function computeStreaks(allLogs: DbDoseLog[], today: Date) {
     }
   }
 
-  // Record streak across all sorted perfect days
   const sortedDates = Array.from(perfectDayKeys)
     .sort()
     .map((key) => {
@@ -411,11 +409,9 @@ export default function AdherencePage() {
       subtitle="Adherence & Biometric Analytics • Clinical Telemetry"
     >
       <div className="flex flex-col w-full relative">
-        {/* Ambient atmospheric glows */}
         <div className="absolute -top-20 right-1/4 w-96 h-96 rounded-full bg-secondary-fixed/15 blur-3xl pointer-events-none -z-10" />
         <div className="absolute top-80 -left-20 w-80 h-80 rounded-full bg-primary-fixed/20 blur-3xl pointer-events-none -z-10" />
 
-        {/* Toast Notification */}
         <ToastBanner
           message={toastInfo?.title ?? null}
           subtitle={toastInfo?.subtitle}
@@ -423,7 +419,6 @@ export default function AdherencePage() {
           onDismiss={() => setToastInfo(null)}
         />
 
-        {/* Header & Filter Controls Hub */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -445,7 +440,6 @@ export default function AdherencePage() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            {/* Time Selector Pills with sliding indicator */}
             <SegmentedTabs
               value={timeRange}
               onChange={handleRangeChange}
@@ -457,7 +451,6 @@ export default function AdherencePage() {
               ]}
             />
 
-            {/* Export PDF Button */}
             <ActionButton
               type="button"
               onClick={handleExportPDF}
@@ -469,7 +462,6 @@ export default function AdherencePage() {
           </div>
         </div>
 
-        {/* 4 Key Analytics KPI Cards */}
         {showSkeleton ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8 animate-enter" aria-busy="true">
             {[0, 1, 2, 3].map((i) => (
@@ -482,7 +474,6 @@ export default function AdherencePage() {
           </div>
         ) : (
           <div key={timeRange} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8 animate-enter">
-            {/* KPI 1: Overall Adherence */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
                 <span className="text-xs font-semibold uppercase tracking-wider">Overall Rate</span>
@@ -497,7 +488,6 @@ export default function AdherencePage() {
               </p>
             </div>
 
-            {/* KPI 2: On-Time Delivery */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
                 <span className="text-xs font-semibold uppercase tracking-wider">On-Time Accuracy</span>
@@ -512,7 +502,6 @@ export default function AdherencePage() {
               </div>
             </div>
 
-            {/* KPI 3: Current Streak */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
                 <span className="text-xs font-semibold uppercase tracking-wider">Active Streak</span>
@@ -533,7 +522,6 @@ export default function AdherencePage() {
               </p>
             </div>
 
-            {/* KPI 4: Missed Doses */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
                 <span className="text-xs font-semibold uppercase tracking-wider">Missed &amp; Skipped</span>
@@ -550,11 +538,8 @@ export default function AdherencePage() {
           </div>
         )}
 
-        {/* Main Analytics Bento Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mb-8">
-          {/* Left Column: 30-Day Calendar Heatmap + Velocity Chart (7 cols) */}
           <div className="lg:col-span-7 flex flex-col gap-8">
-            {/* 30-Day Heatmap Card */}
             <div className="p-6 sm:p-8 rounded-3xl bg-surface-container-lowest shadow-sm border border-surface-variant/40">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
@@ -564,7 +549,6 @@ export default function AdherencePage() {
                   </p>
                 </div>
 
-                {/* Heatmap Legend */}
                 <div className="flex items-center gap-3 text-xs flex-wrap">
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-secondary" />
@@ -585,7 +569,6 @@ export default function AdherencePage() {
                 </div>
               </div>
 
-              {/* Day of Week Headers */}
               <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-on-surface-variant uppercase mb-2">
                 <span>Mon</span>
                 <span>Tue</span>
@@ -596,7 +579,6 @@ export default function AdherencePage() {
                 <span>Sun</span>
               </div>
 
-              {/* Heatmap Cells */}
               <div className="grid grid-cols-7 gap-2">
                 {Array.from({ length: heatmap.leadingSpacers }).map((_, idx) => (
                   <div key={`spacer-${idx}`} className="h-11" />
@@ -628,7 +610,6 @@ export default function AdherencePage() {
                 })}
               </div>
 
-              {/* Clicked Day Detail Banner */}
               {selectedDayInfo && (
                 <div className="mt-5 p-4 rounded-2xl bg-surface-container-low border border-surface-variant/40 flex items-center justify-between text-xs animate-enter">
                   <div>
@@ -650,7 +631,6 @@ export default function AdherencePage() {
               )}
             </div>
 
-            {/* Weekly Compliance Velocity Chart (SVG) */}
             <div className="p-6 sm:p-8 rounded-3xl bg-surface-container-lowest shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -665,21 +645,17 @@ export default function AdherencePage() {
                 </span>
               </div>
 
-              {/* SVG Trend Graph */}
               <div className="w-full h-48 relative pt-4">
                 <svg className="w-full h-full overflow-visible" viewBox="0 0 500 150">
-                  {/* Grid Lines */}
                   <line x1="0" y1="30" x2="500" y2="30" stroke="#c0c8c7" strokeWidth="0.5" strokeDasharray="3 3" />
                   <line x1="0" y1="75" x2="500" y2="75" stroke="#c0c8c7" strokeWidth="0.5" strokeDasharray="3 3" />
                   <line x1="0" y1="120" x2="500" y2="120" stroke="#c0c8c7" strokeWidth="0.5" strokeDasharray="3 3" />
 
-                  {/* 90% Target line */}
                   <line x1="0" y1="40" x2="500" y2="40" stroke="#006c50" strokeWidth="1.5" strokeDasharray="5 5" opacity="0.6" />
                   <text x="495" y="35" fill="#006c50" fontSize="9" fontWeight="bold" textAnchor="end">
                     Target 90%
                   </text>
 
-                  {/* Gradient Area under curve */}
                   <defs>
                     <linearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
                       <stop offset="0%" stopColor="#59fdc6" stopOpacity="0.4" />
@@ -722,9 +698,7 @@ export default function AdherencePage() {
             </div>
           </div>
 
-          {/* Right Column: Medication Drilldown & AI Insights (5 cols) */}
           <div className="lg:col-span-5 flex flex-col gap-6">
-            {/* Medication Drilldown */}
             <div className="p-6 sm:p-8 rounded-3xl bg-surface-container-lowest shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -774,7 +748,6 @@ export default function AdherencePage() {
               )}
             </div>
 
-            {/* AI Clinical Insights */}
             <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-primary-container to-tertiary-container text-on-primary shadow-md relative overflow-hidden">
               <div className="flex items-center gap-2 mb-3">
                 <span className="material-symbols-outlined text-secondary-fixed text-xl">
@@ -792,4 +765,26 @@ export default function AdherencePage() {
                 {timeOfDayInsight.body}
               </p>
 
-              <div className="bg-white/10 rounded-2xl p-3 border border-white/10 text
+              <div className="bg-white/10 rounded-2xl p-3 border border-white/10 text-xs flex items-center justify-between">
+                <span className="text-on-primary font-semibold">Manage Reminder Schedule</span>
+                <Link
+                  href="/schedule"
+                  className="px-3 py-1 rounded-full bg-secondary-fixed text-primary font-bold text-[11px] hover:brightness-105 press-scale cursor-pointer"
+                >
+                  Open Schedule
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <DoctorSummaryModal
+          isOpen={isSummaryOpen}
+          onClose={() => setIsSummaryOpen(false)}
+          medications={medications}
+          periodLabel={`${timeRange.toUpperCase()} Adherence Window (${activeStats.rate})`}
+        />
+      </div>
+    </AppShell>
+  );
+}

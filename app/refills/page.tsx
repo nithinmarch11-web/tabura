@@ -34,6 +34,19 @@ function getStepProgress(status: string): number {
   return 0;
 }
 
+function getDaysRunwayLabel(stockCount: number, frequency: string): string {
+  const lower = frequency.toLowerCase();
+  if (lower.includes("prn") || lower.includes("as needed")) return "PRN supply";
+  const daily =
+    lower.includes("3x") || lower.includes("three")
+      ? 3
+      : lower.includes("twice") || lower.includes("2x")
+        ? 2
+        : 1;
+  const days = Math.floor(stockCount / daily);
+  return days <= 0 ? "Out today" : `~${days} day${days === 1 ? "" : "s"} left`;
+}
+
 export default function RefillsPage() {
   const [medications, setMedications] = useState<RefillMedication[]>([]);
   const [refillRequests, setRefillRequests] = useState<RefillRequestRow[]>([]);
@@ -130,46 +143,76 @@ export default function RefillsPage() {
   );
   const topUrgent = urgentMeds[0] ?? null;
 
+  const handleCopyReorderList = async () => {
+    const itemsToOrder =
+      urgentMeds.length > 0 ? urgentMeds : medications.slice(0, 5);
+    if (itemsToOrder.length === 0) return;
+
+    const lines = [
+      `Tabura Pharmacy Reorder List (${new Date().toLocaleDateString()}):`,
+      ...itemsToOrder.map(
+        (m, idx) =>
+          `${idx + 1}. ${m.name} (${m.dosage}) — ${m.stockCount} units left (${getDaysRunwayLabel(m.stockCount, m.frequency)}) • Order 30 units`
+      ),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast(`Copied ${itemsToOrder.length} item(s) to pharmacy reorder clipboard`);
+    } catch {
+      showToast("Unable to access clipboard");
+    }
+  };
+
   return (
     <AppShell
       title="Refill Alerts & Logistics"
       subtitle="Prescription & Refill Logistics • Real-Time Inventory Telemetry"
     >
       <div className="flex flex-col w-full relative">
-        {/* Ambient atmospheric glows */}
         <div className="absolute -top-20 left-1/3 w-96 h-96 rounded-full bg-secondary-fixed/15 blur-3xl pointer-events-none -z-10" />
         <div className="absolute top-64 right-10 w-80 h-80 rounded-full bg-primary-fixed/20 blur-3xl pointer-events-none -z-10" />
 
-        {/* Toast Notification */}
         <ToastBanner
           message={toastMessage}
           subtitle="Walgreens Express Pharmacy Dispatch"
           onDismiss={() => setToastMessage(null)}
         />
 
-        {/* Top Header & Live Status */}
-        <div className="flex flex-col gap-2 mb-8">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-semibold tracking-wider uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-error" />
-              Depletion Alert Monitor
-            </span>
-            <span className="text-on-surface-variant text-xs">•</span>
-            <span className="text-on-surface-variant text-xs font-medium">
-              Auto-Refill Engine Connected
-            </span>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-semibold tracking-wider uppercase">
+                <span className="w-1.5 h-1.5 rounded-full bg-error" />
+                Depletion Alert Monitor
+              </span>
+              <span className="text-on-surface-variant text-xs">•</span>
+              <span className="text-on-surface-variant text-xs font-medium">
+                Auto-Refill Engine Connected
+              </span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+              Refill Logistics
+            </h1>
+            <p className="text-sm text-on-surface-variant">
+              Automated prescription synchronization prevents therapy interruptions.
+            </p>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
-            Refill Logistics
-          </h1>
-          <p className="text-sm text-on-surface-variant">
-            Automated prescription synchronization prevents therapy interruptions.
-          </p>
+
+          {medications.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleCopyReorderList()}
+              className="px-4 py-2.5 rounded-full bg-surface-container-lowest border border-surface-variant/40 hover:bg-primary hover:text-on-primary text-on-surface text-xs font-bold flex items-center gap-1.5 shadow-xs press-scale cursor-pointer self-start sm:self-end"
+            >
+              <span className="material-symbols-outlined text-base text-secondary">
+                content_copy
+              </span>
+              <span>Copy Pharmacy Reorder List</span>
+            </button>
+          )}
         </div>
 
-        {/* Alert Summary Stats Row (Bento style) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-          {/* Urgent Card */}
           <div className="bg-red-500/10 border border-red-500/30 rounded-3xl p-6 shadow-sm flex items-start justify-between">
             <div>
               <span className="text-xs font-bold text-red-900 uppercase tracking-wider block">
@@ -180,7 +223,7 @@ export default function RefillsPage() {
               </p>
               <p className="text-xs text-red-800/80 mt-1">
                 {topUrgent
-                  ? `${topUrgent.name} has ${topUrgent.stockCount} units remaining.`
+                  ? `${topUrgent.name} has ${topUrgent.stockCount} units remaining (${getDaysRunwayLabel(topUrgent.stockCount, topUrgent.frequency)}).`
                   : "No urgent stock depletions detected."}
               </p>
             </div>
@@ -189,7 +232,6 @@ export default function RefillsPage() {
             </div>
           </div>
 
-          {/* Approaching Card */}
           <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40 flex items-start justify-between">
             <div>
               <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">
@@ -208,7 +250,6 @@ export default function RefillsPage() {
             </div>
           </div>
 
-          {/* Automated Sync Card */}
           <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40 flex items-start justify-between">
             <div>
               <span className="text-xs font-bold text-secondary uppercase tracking-wider block">
@@ -225,9 +266,7 @@ export default function RefillsPage() {
           </div>
         </div>
 
-        {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* LEFT COLUMN: Active Prescription Monitor (7 cols) */}
           <div className="lg:col-span-7 flex flex-col gap-5">
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
@@ -268,6 +307,7 @@ export default function RefillsPage() {
                 const isLow = med.stockCount <= med.lowStockAlert;
                 const totalUnits = Math.max(med.stockCount, 30);
                 const pct = Math.min(100, Math.round((med.stockCount / totalUnits) * 100));
+                const runwayLabel = getDaysRunwayLabel(med.stockCount, med.frequency);
 
                 if (activeRefill) {
                   const step = getStepProgress(activeRefill.status);
@@ -303,7 +343,7 @@ export default function RefillsPage() {
                         <div className="sm:text-right flex flex-col items-start sm:items-end gap-2">
                           <div>
                             <span className="text-[11px] text-on-surface-variant block">
-                              Remaining Stock
+                              Remaining Stock ({runwayLabel})
                             </span>
                             <span className="text-sm font-bold text-primary">
                               {med.stockCount} units left
@@ -321,7 +361,6 @@ export default function RefillsPage() {
                         </div>
                       </div>
 
-                      {/* Transit Tracker Stepper */}
                       <div className="mt-5 pt-4 border-t border-surface-variant/30 pl-2">
                         <div className="grid grid-cols-4 gap-2 text-center text-[10px] font-semibold text-on-surface-variant">
                           <div className="flex flex-col items-center gap-1">
@@ -332,11 +371,10 @@ export default function RefillsPage() {
                           </div>
                           <div className="flex flex-col items-center gap-1">
                             <span
-                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
-                                step >= 2
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 2
                                   ? "bg-secondary text-on-secondary"
                                   : "bg-secondary-fixed text-primary font-bold animate-pulse"
-                              }`}
+                                }`}
                             >
                               {step >= 2 ? "✓" : "•"}
                             </span>
@@ -344,11 +382,10 @@ export default function RefillsPage() {
                           </div>
                           <div className="flex flex-col items-center gap-1">
                             <span
-                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
-                                step >= 3
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 3
                                   ? "bg-secondary text-on-secondary"
                                   : "bg-surface-container text-on-surface-variant"
-                              }`}
+                                }`}
                             >
                               {step >= 3 ? "✓" : "3"}
                             </span>
@@ -356,11 +393,10 @@ export default function RefillsPage() {
                           </div>
                           <div className="flex flex-col items-center gap-1">
                             <span
-                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
-                                step >= 4
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 4
                                   ? "bg-secondary text-on-secondary"
                                   : "bg-surface-container text-on-surface-variant"
-                              }`}
+                                }`}
                             >
                               {step >= 4 ? "✓" : "4"}
                             </span>
@@ -389,7 +425,7 @@ export default function RefillsPage() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="text-lg font-bold text-primary">{med.name}</h3>
                               <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold uppercase tracking-wider">
-                                Low Supply ({med.stockCount} Left)
+                                Low Supply ({runwayLabel})
                               </span>
                             </div>
                             <p className="text-xs text-on-surface-variant mt-0.5">
@@ -409,7 +445,6 @@ export default function RefillsPage() {
                         </div>
                       </div>
 
-                      {/* Progress bar */}
                       <div className="mt-4 pl-2">
                         <div className="flex items-center justify-between text-xs mb-1">
                           <span className="text-on-surface-variant font-medium">
@@ -424,7 +459,6 @@ export default function RefillsPage() {
                         </div>
                       </div>
 
-                      {/* Interactive Action Panel */}
                       <div className="mt-5 pt-4 border-t border-surface-variant/40 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pl-2">
                         <div className="flex items-center gap-2">
                           <span className="text-xs text-on-surface-variant font-medium">
@@ -476,7 +510,7 @@ export default function RefillsPage() {
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="text-lg font-bold text-primary">{med.name}</h3>
                             <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px] font-semibold uppercase">
-                              Healthy Inventory
+                              {runwayLabel}
                             </span>
                           </div>
                           <p className="text-xs text-on-surface-variant mt-0.5">
@@ -507,9 +541,7 @@ export default function RefillsPage() {
             )}
           </div>
 
-          {/* RIGHT COLUMN: Pharmacy Connect + Insurance Card (5 cols) */}
           <div className="lg:col-span-5 flex flex-col gap-6">
-            {/* Pharmacy Details Card */}
             <div className="rounded-3xl bg-surface-container-lowest p-6 shadow-sm border border-surface-variant/40 flex flex-col justify-between">
               <div>
                 <div className="flex items-start justify-between gap-3 mb-4">
@@ -529,7 +561,6 @@ export default function RefillsPage() {
                   </span>
                 </div>
 
-                {/* Location Box */}
                 <div className="bg-surface-container-low p-4 rounded-2xl mb-4 border border-surface-variant/30 space-y-2">
                   <div className="flex items-start gap-2 text-xs text-on-surface">
                     <span className="material-symbols-outlined text-secondary text-base">pin_drop</span>
@@ -572,7 +603,6 @@ export default function RefillsPage() {
               </div>
             </div>
 
-            {/* Insurance Benefits Copay Card */}
             <div className="rounded-3xl bg-gradient-to-br from-primary-container to-tertiary-container text-on-primary p-6 shadow-md relative overflow-hidden">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
@@ -612,7 +642,6 @@ export default function RefillsPage() {
               </p>
             </div>
 
-            {/* Recent Refill Fulfillment History */}
             <div className="rounded-3xl bg-surface-container-lowest p-6 shadow-sm border border-surface-variant/40">
               <h4 className="text-sm font-bold text-primary mb-3">Refill History</h4>
               {refillRequests.length === 0 ? (
@@ -624,11 +653,10 @@ export default function RefillsPage() {
                   {refillRequests.slice(0, 6).map((req, idx) => (
                     <div
                       key={req.id}
-                      className={`flex items-center justify-between text-xs ${
-                        idx < Math.min(refillRequests.length, 6) - 1
+                      className={`flex items-center justify-between text-xs ${idx < Math.min(refillRequests.length, 6) - 1
                           ? "pb-2 border-b border-surface-variant/30"
                           : ""
-                      }`}
+                        }`}
                     >
                       <div>
                         <p className="font-bold text-on-surface">
@@ -640,13 +668,12 @@ export default function RefillsPage() {
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          req.status === "FULFILLED"
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${req.status === "FULFILLED"
                             ? "bg-secondary-fixed/25 text-primary"
                             : req.status === "CANCELLED"
                               ? "bg-error-container/30 text-error"
                               : "bg-amber-100 text-amber-900"
-                        }`}
+                          }`}
                       >
                         {req.status}
                       </span>

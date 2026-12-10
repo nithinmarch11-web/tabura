@@ -24,6 +24,19 @@ const GRADIENT_PALETTE = [
   { from: "#06b6d4", to: "#10b981" },
 ];
 
+function getDaysRunwayLabel(stockCount: number, frequency: string): string {
+  const lower = frequency.toLowerCase();
+  if (lower.includes("prn") || lower.includes("as needed")) return "PRN supply";
+  const daily =
+    lower.includes("3x") || lower.includes("three")
+      ? 3
+      : lower.includes("twice") || lower.includes("2x")
+        ? 2
+        : 1;
+  const days = Math.floor(stockCount / daily);
+  return days <= 0 ? "Out today" : `~${days} day${days === 1 ? "" : "s"} left`;
+}
+
 export default function DashboardPage() {
   const [medications, setMedications] = useState<DbMedication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -176,10 +189,10 @@ export default function DashboardPage() {
 
   const headerTitle = activeDate
     ? activeDate.toLocaleDateString("en-US", {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-      })
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+    })
     : "Daily Overview";
 
   const monthYearLabel = today
@@ -212,18 +225,17 @@ export default function DashboardPage() {
               </h1>
               <p className="text-primary-fixed-dim text-sm max-w-xl leading-relaxed">
                 {totalCount > 0
-                  ? `You've completed ${takenCount} of ${totalCount} doses ${isViewingToday ? "today" : "on this day"}. ${
-                      heroDose && heroDose.status !== "TAKEN"
-                        ? "Your next scheduled medication is ready below."
-                        : "All scheduled doses are logged."
-                    }`
+                  ? `You've completed ${takenCount} of ${totalCount} doses ${isViewingToday ? "today" : "on this day"}. ${heroDose && heroDose.status !== "TAKEN"
+                    ? "Your next scheduled medication is ready below."
+                    : "All scheduled doses are logged."
+                  }`
                   : "Add medications in your cabinet to start tracking daily doses and supply."}
               </p>
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
               <Link
-                href="/schedule"
+                href="/history"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs sm:text-sm font-semibold transition-all"
               >
                 <span className="material-symbols-outlined text-[18px]">history</span>
@@ -338,11 +350,10 @@ export default function DashboardPage() {
                     isLoading={actionBusyKey === `${heroDose.slotKey}-TAKEN`}
                     loadingLabel="Logging dose..."
                     disabled={heroDose.status === "TAKEN" || actionBusyKey !== null}
-                    className={`flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full font-bold text-sm shadow-xs cursor-pointer ${
-                      heroDose.status === "TAKEN"
+                    className={`flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full font-bold text-sm shadow-xs cursor-pointer ${heroDose.status === "TAKEN"
                         ? "bg-surface-container text-secondary cursor-default"
                         : "bg-secondary text-on-secondary hover:bg-secondary/90"
-                    }`}
+                      }`}
                   >
                     <span className="material-symbols-outlined text-[18px]">
                       {heroDose.status === "TAKEN" ? "task_alt" : "check_circle"}
@@ -531,13 +542,12 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={dose.slotKey}
-                        className={`w-full rounded-2xl bg-surface-container-lowest border p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
-                          dose.status === "TAKEN"
+                        className={`w-full rounded-2xl bg-surface-container-lowest border p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${dose.status === "TAKEN"
                             ? "border-outline-variant/30 opacity-80"
                             : isNextDue
                               ? "border-2 border-secondary/40 ring-1 ring-secondary/20"
                               : "border-outline-variant/40"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-3.5">
                           <div className="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center shrink-0">
@@ -615,11 +625,10 @@ export default function DashboardPage() {
                                 dose.status === "TAKEN" ? "PENDING" : "TAKEN"
                               )
                             }
-                            className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-xs press-scale cursor-pointer disabled:opacity-50 ${
-                              dose.status === "TAKEN"
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-xs press-scale cursor-pointer disabled:opacity-50 ${dose.status === "TAKEN"
                                 ? "bg-secondary-fixed/30 text-on-secondary-container hover:bg-secondary-fixed/50"
                                 : "bg-secondary text-on-secondary hover:bg-secondary/90"
-                            }`}
+                              }`}
                           >
                             <span className="material-symbols-outlined text-[16px]">
                               {dose.status === "TAKEN" ? "check" : "radio_button_unchecked"}
@@ -668,28 +677,25 @@ export default function DashboardPage() {
                       key={item.date.toISOString()}
                       type="button"
                       onClick={() => setSelectedDate(item.date)}
-                      className={`flex flex-col items-center py-2.5 px-1 rounded-2xl press-scale cursor-pointer ${
-                        isCurrent
+                      className={`flex flex-col items-center py-2.5 px-1 rounded-2xl press-scale cursor-pointer ${isCurrent
                           ? "bg-primary-container text-white shadow-md -translate-y-0.5"
                           : "bg-surface-container-low hover:bg-surface-container text-on-surface"
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`text-[11px] font-bold ${
-                          isCurrent ? "text-primary-fixed-dim" : "text-on-surface-variant"
-                        }`}
+                        className={`text-[11px] font-bold ${isCurrent ? "text-primary-fixed-dim" : "text-on-surface-variant"
+                          }`}
                       >
                         {item.day}
                       </span>
                       <span className="text-sm font-bold my-1">{item.dateNum}</span>
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          isCurrent
+                        className={`w-1.5 h-1.5 rounded-full ${isCurrent
                             ? "bg-secondary-fixed shadow-[0_0_8px_rgba(89,253,198,0.9)]"
                             : complete
                               ? "bg-secondary"
                               : "bg-outline-variant"
-                        }`}
+                          }`}
                       />
                     </button>
                   );
@@ -804,11 +810,10 @@ export default function DashboardPage() {
                   <span className="font-bold text-on-surface text-base">Medication Inventory</span>
                 </div>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                    lowStockMeds.length > 0
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${lowStockMeds.length > 0
                       ? "bg-error-container text-on-error-container"
                       : "bg-secondary-fixed/20 text-secondary"
-                  }`}
+                    }`}
                 >
                   {lowStockMeds.length} Low
                 </span>
@@ -824,38 +829,35 @@ export default function DashboardPage() {
                     const isLow = med.stockCount <= med.lowStockAlert;
                     const supplyTotal = Math.max(med.stockCount, 30);
                     const pct = Math.min(100, Math.round((med.stockCount / supplyTotal) * 100));
+                    const runway = getDaysRunwayLabel(med.stockCount, med.frequency);
                     return (
                       <div
                         key={med.id}
-                        className={`p-3 rounded-xl flex flex-col gap-2 ${
-                          isLow
+                        className={`p-3 rounded-xl flex flex-col gap-2 ${isLow
                             ? "bg-error-container/15 border border-error/20"
                             : "bg-surface-container-low"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`w-2 h-2 rounded-full ${
-                                isLow ? "bg-error" : "bg-secondary"
-                              }`}
+                              className={`w-2 h-2 rounded-full ${isLow ? "bg-error" : "bg-secondary"
+                                }`}
                             />
                             <span className="text-xs font-bold text-on-surface">
                               {med.name} {med.dosage}
                             </span>
                           </div>
                           <span
-                            className={`text-xs font-bold ${
-                              isLow ? "text-error" : "text-on-surface-variant font-semibold"
-                            }`}
+                            className={`text-xs font-bold ${isLow ? "text-error" : "text-on-surface-variant font-semibold"
+                              }`}
                           >
-                            {med.stockCount} units left
+                            {med.stockCount} units ({runway})
                           </span>
                         </div>
                         <div
-                          className={`w-full rounded-full h-1.5 overflow-hidden ${
-                            isLow ? "bg-error-container/40" : "bg-surface-container-high"
-                          }`}
+                          className={`w-full rounded-full h-1.5 overflow-hidden ${isLow ? "bg-error-container/40" : "bg-surface-container-high"
+                            }`}
                         >
                           <div
                             className={`h-full rounded-full ${isLow ? "bg-error" : "bg-secondary"}`}
@@ -868,11 +870,10 @@ export default function DashboardPage() {
                           </span>
                           <Link
                             href={isLow ? "/refills" : "/medications"}
-                            className={`px-3 py-1 rounded-full text-xs font-bold transition-opacity ${
-                              isLow
+                            className={`px-3 py-1 rounded-full text-xs font-bold transition-opacity ${isLow
                                 ? "bg-error text-on-error hover:opacity-90"
                                 : "text-secondary font-medium hover:underline"
-                            }`}
+                              }`}
                           >
                             {isLow ? "Request Refill" : "View Details"}
                           </Link>
