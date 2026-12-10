@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
+import DoctorSummaryModal from "@/components/DoctorSummaryModal";
 import { ActionButton, ToastBanner } from "@/components/MotionUI";
 import {
     deleteMedication,
@@ -64,6 +65,7 @@ export default function TreatmentHistoryPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [actionId, setActionId] = useState<string | null>(null);
     const [toastMsg, setToastMsg] = useState<string | null>(null);
+    const [isSummaryOpen, setIsSummaryOpen] = useState(false);
 
     const showToast = useCallback((msg: string) => {
         setToastMsg(msg);
@@ -177,8 +179,8 @@ export default function TreatmentHistoryPage() {
                                     type="button"
                                     onClick={() => setSelectedYear(yr)}
                                     className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${selectedYear === yr
-                                            ? "bg-primary text-on-primary shadow-xs"
-                                            : "text-on-surface-variant hover:text-primary"
+                                        ? "bg-primary text-on-primary shadow-xs"
+                                        : "text-on-surface-variant hover:text-primary"
                                         }`}
                                 >
                                     {yr}
@@ -188,7 +190,7 @@ export default function TreatmentHistoryPage() {
 
                         <button
                             type="button"
-                            onClick={() => window.print()}
+                            onClick={() => setIsSummaryOpen(true)}
                             className="px-4 py-2 rounded-full bg-primary text-on-primary hover:bg-primary-container text-xs font-bold shadow-sm flex items-center gap-1.5 press-scale cursor-pointer"
                         >
                             <span className="material-symbols-outlined text-base text-secondary-fixed">
@@ -274,8 +276,8 @@ export default function TreatmentHistoryPage() {
                                 type="button"
                                 onClick={() => setActiveTab(tab.id)}
                                 className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${activeTab === tab.id
-                                        ? "bg-primary text-on-primary shadow-xs"
-                                        : "bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high border border-surface-variant/40"
+                                    ? "bg-primary text-on-primary shadow-xs"
+                                    : "bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high border border-surface-variant/40"
                                     }`}
                             >
                                 {tab.label}
@@ -561,6 +563,13 @@ export default function TreatmentHistoryPage() {
                         </div>
                     </div>
                 </div>
+
+                <DoctorSummaryModal
+                    isOpen={isSummaryOpen}
+                    onClose={() => setIsSummaryOpen(false)}
+                    medications={meds}
+                    periodLabel={selectedYear === "All" ? "All Logged Years" : `Year ${selectedYear}`}
+                />
 
                 <ToastBanner
                     message={toastMsg}

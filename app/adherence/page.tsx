@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
+import DoctorSummaryModal from "@/components/DoctorSummaryModal";
 import { ActionButton, SegmentedTabs, ToastBanner } from "@/components/MotionUI";
 import { SkeletonBlock } from "@/components/Skeletons";
 import { getMedications } from "@/app/actions/medications";
@@ -275,7 +276,7 @@ export default function AdherencePage() {
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
   const [isLoadingRange, setIsLoadingRange] = useState(false);
   const [selectedDayInfo, setSelectedDayInfo] = useState<DayAdherence | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const [toastInfo, setToastInfo] = useState<{ title: string; subtitle: string; icon?: string } | null>(null);
 
   useEffect(() => {
@@ -385,9 +386,8 @@ export default function AdherencePage() {
         morningPct !== null && morningPct >= 90
           ? "Morning Regimen Stability is Strong"
           : "Adherence Telemetry Summary",
-      body: `Overall ${timeRange.toUpperCase()} completion is ${activeStats.rate} across ${activeStats.total} logged doses.${
-        morningPct !== null ? ` Morning adherence: ${morningPct.toFixed(1)}%.` : ""
-      }${laterPct !== null ? ` Afternoon/evening adherence: ${laterPct.toFixed(1)}%.` : ""}`,
+      body: `Overall ${timeRange.toUpperCase()} completion is ${activeStats.rate} across ${activeStats.total} logged doses.${morningPct !== null ? ` Morning adherence: ${morningPct.toFixed(1)}%.` : ""
+        }${laterPct !== null ? ` Afternoon/evening adherence: ${laterPct.toFixed(1)}%.` : ""}`,
     };
   }, [allLogs, today, timeRange, activeStats.rate, activeStats.total]);
 
@@ -400,17 +400,7 @@ export default function AdherencePage() {
   };
 
   const handleExportPDF = () => {
-    if (isExporting) return;
-    setIsExporting(true);
-    setTimeout(() => {
-      setIsExporting(false);
-      setToastInfo({
-        title: "Clinical Adherence Report Generated",
-        subtitle: `${timeRange.toUpperCase()} rate: ${activeStats.rate} (${activeStats.onTimeSub})`,
-        icon: "picture_as_pdf",
-      });
-      setTimeout(() => setToastInfo(null), 4000);
-    }, 550);
+    setIsSummaryOpen(true);
   };
 
   const showSkeleton = isInitialLoading || isLoadingRange;
@@ -470,8 +460,6 @@ export default function AdherencePage() {
             {/* Export PDF Button */}
             <ActionButton
               type="button"
-              isLoading={isExporting}
-              loadingLabel="Generating PDF..."
               onClick={handleExportPDF}
               className="px-4 py-2.5 rounded-full bg-surface-container hover:bg-primary hover:text-on-primary text-on-surface text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
@@ -804,19 +792,4 @@ export default function AdherencePage() {
                 {timeOfDayInsight.body}
               </p>
 
-              <div className="bg-white/10 rounded-2xl p-3 border border-white/10 text-xs flex items-center justify-between">
-                <span className="text-on-primary font-semibold">Manage Reminder Schedule</span>
-                <Link
-                  href="/schedule"
-                  className="px-3 py-1 rounded-full bg-secondary-fixed text-primary font-bold text-[11px] hover:brightness-105 press-scale cursor-pointer"
-                >
-                  Open Schedule
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </AppShell>
-  );
-}
+              <div className="bg-white/10 rounded-2xl p-3 border border-white/10 text

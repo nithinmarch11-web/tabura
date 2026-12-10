@@ -34,6 +34,13 @@ interface AddMedicationModalProps {
   }) => void;
 }
 
+interface InteractionCheckResult {
+  hasInteraction: boolean;
+  severity: "none" | "mild" | "moderate";
+  summary: string;
+  foodTimingTip: string;
+}
+
 const INITIAL_FORM = {
   name: "",
   dosage: "",
@@ -45,6 +52,110 @@ const INITIAL_FORM = {
   category: "General",
   totalPills: 15,
 };
+
+function getInstantFoodAndInteractionTip(
+  medicationName: string,
+  instruction: string
+): InteractionCheckResult | null {
+  const clean = medicationName.trim();
+  if (clean.length < 2) return null;
+  const lower = clean.toLowerCase();
+
+  if (
+    lower.includes("thyronorm") ||
+    lower.includes("eltroxin") ||
+    lower.includes("levothyroxine")
+  ) {
+    return {
+      hasInteraction: false,
+      severity: "none",
+      summary: "",
+      foodTimingTip:
+        "Take on an empty stomach 30–60 minutes before breakfast with plain water; avoid coffee, tea, milk, calcium, or iron supplements within 4 hours.",
+    };
+  }
+
+  if (
+    lower.includes("ibuprofen") ||
+    lower.includes("brufen") ||
+    lower.includes("combiflam") ||
+    lower.includes("diclofenac")
+  ) {
+    return {
+      hasInteraction: true,
+      severity: "moderate",
+      summary:
+        "NSAID painkillers can irritate the stomach lining and may reduce the effect of blood-pressure medications.",
+      foodTimingTip:
+        "Take with food or immediately after a meal with a full glass of water.",
+    };
+  }
+
+  if (
+    lower.includes("dolo") ||
+    lower.includes("paracetamol") ||
+    lower.includes("crocin") ||
+    lower.includes("calpol")
+  ) {
+    return {
+      hasInteraction: false,
+      severity: "none",
+      summary: "",
+      foodTimingTip:
+        "Take with water (with or after food). Avoid combining with other paracetamol products or alcohol.",
+    };
+  }
+
+  if (
+    lower.includes("atorva") ||
+    lower.includes("rosuvas") ||
+    lower.includes("statin")
+  ) {
+    return {
+      hasInteraction: false,
+      severity: "none",
+      summary: "",
+      foodTimingTip:
+        "Take at a consistent time daily (usually evening) with water; avoid grapefruit or grapefruit juice.",
+    };
+  }
+
+  if (
+    lower.includes("augmentin") ||
+    lower.includes("amox") ||
+    lower.includes("azithral")
+  ) {
+    return {
+      hasInteraction: false,
+      severity: "none",
+      summary: "",
+      foodTimingTip:
+        "Take at the start of a meal to improve absorption and prevent mild stomach upset; finish the full prescribed course.",
+    };
+  }
+
+  const mealGuidanceMap: Record<string, string> = {
+    "Empty Stomach":
+      "Take on an empty stomach at least 30 minutes before eating with a full glass of plain water.",
+    "Before Meals":
+      "Take 15–30 minutes before your meal with water for optimal absorption.",
+    "With Food":
+      "Take alongside your meal to improve absorption and prevent stomach irritation.",
+    "After Food":
+      "Take right after eating a meal or snack with a full glass of water.",
+    "Before Bedtime":
+      "Take 30 minutes before sleep with water unless advised otherwise by your doctor.",
+  };
+
+  return {
+    hasInteraction: false,
+    severity: "none",
+    summary: "",
+    foodTimingTip:
+      mealGuidanceMap[instruction] ||
+      "Take with a full glass of water at a consistent time each day.",
+  };
+}
 
 function mapFrequencyToSelect(freq: string): string {
   const lower = freq.toLowerCase();
@@ -110,6 +221,10 @@ export default function AddMedicationModal({
     >
   >({});
 
+  const [apiInteractionResult, setApiInteractionResult] =
+    useState<InteractionCheckResult | null>(null);
+  const [isCheckingInteraction, setIsCheckingInteraction] = useState(false);
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -157,6 +272,7 @@ export default function AddMedicationModal({
       );
       setMatchedPresetName("AI Photo Scan");
       setManuallyEditedFields({});
+      setApiInteractionResult(null);
       setError(null);
     } else {
       setFormData(INITIAL_FORM);
@@ -164,6 +280,7 @@ export default function AddMedicationModal({
       setDoubtNote(null);
       setMatchedPresetName(null);
       setManuallyEditedFields({});
+      setApiInteractionResult(null);
       setError(null);
     }
   }, [isOpen, initialDraft]);
@@ -228,7 +345,57 @@ export default function AddMedicationModal({
     };
   }, [formData.name]);
 
+  // Enrich with server cabinet interaction check when available
+  useEffect(() => {
+    if (!isOpen) return;
+    const medName = formData.name.trim();
+    if (medName.length < 2) {
+      setApiInteractionResult(null);
+      setIsCheckingInteraction(false);
+      return;
+    }
+
+    setApiInteractionResult(null);
+    const controller = new AbortController();
+    setIsCheckingInteraction(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/medications/interactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            medicationName: medName,
+            dosage: formData.dosage.trim(),
+          }),
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data: InteractionCheckResult = await res.json();
+          if (data.summary || data.foodTimingTip) {
+            setApiInteractionResult(data);
+          }
+        }
+      } catch {
+        // Fallback to instant local guidance
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsCheckingInteraction(false);
+        }
+      }
+    }, 450);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, formData.name, formData.dosage]);
+
   if (!isOpen || !mounted) return null;
+
+  const activeGuidance =
+    apiInteractionResult ||
+    getInstantFoodAndInteractionTip(formData.name, formData.instruction);
 
   const clearDoubt = (field: string) => {
     setDoubtFields((prev) => prev.filter((item) => item !== field));
@@ -325,6 +492,7 @@ export default function AddMedicationModal({
     setManuallyEditedFields({});
     setSuggestions([]);
     setShowSuggestions(false);
+    setApiInteractionResult(null);
     setError(null);
   };
 
@@ -399,9 +567,8 @@ export default function AddMedicationModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-med-modal-title"
-        className="relative z-10 w-full max-w-lg bg-surface-container-lowest border border-outline-variant/40 rounded-3xl shadow-2xl p-6 sm:p-8 animate-modal-in"
+        className="relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto bg-surface-container-lowest border border-outline-variant/40 rounded-3xl shadow-2xl p-6 sm:p-8 animate-modal-in"
       >
-        {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 border-b border-outline-variant/30 mb-5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-secondary-fixed/20 text-secondary flex items-center justify-center">
@@ -441,7 +608,6 @@ export default function AddMedicationModal({
           </button>
         </div>
 
-        {/* Doubt / Verification Prompt Banner when scan is uncertain */}
         {doubtFields.length > 0 && (
           <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
             <p className="font-bold flex items-center gap-1.5">
@@ -459,7 +625,6 @@ export default function AddMedicationModal({
           </div>
         )}
 
-        {/* Auto-fill confirmation pill */}
         {matchedPresetName && doubtFields.length === 0 && (
           <div className="mb-4 px-3.5 py-2 rounded-2xl bg-secondary-fixed/20 border border-secondary/30 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 text-primary font-semibold">
@@ -481,7 +646,6 @@ export default function AddMedicationModal({
           </div>
         )}
 
-        {/* Modal Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="relative">
@@ -507,8 +671,8 @@ export default function AddMedicationModal({
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
                 onChange={(e) => handleNameChange(e.target.value)}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("name")
-                  ? "border-amber-400 bg-amber-50/40"
-                  : "border-outline-variant/40"
+                    ? "border-amber-400 bg-amber-50/40"
+                    : "border-outline-variant/40"
                   }`}
               />
 
@@ -597,8 +761,8 @@ export default function AddMedicationModal({
                   setFormData((prev) => ({ ...prev, dosage: e.target.value }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("dosage")
-                  ? "border-amber-400 bg-amber-50/40"
-                  : "border-outline-variant/40"
+                    ? "border-amber-400 bg-amber-50/40"
+                    : "border-outline-variant/40"
                   }`}
               />
             </div>
@@ -649,8 +813,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("frequency")
-                  ? "border-amber-400"
-                  : "border-outline-variant/40"
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
                   }`}
               >
                 <option value="Once Daily">Once Daily</option>
@@ -679,8 +843,8 @@ export default function AddMedicationModal({
                   setFormData((prev) => ({ ...prev, time: e.target.value }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("scheduleTimes")
-                  ? "border-amber-400"
-                  : "border-outline-variant/40"
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
                   }`}
               />
             </div>
@@ -712,8 +876,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("instructions")
-                  ? "border-amber-400"
-                  : "border-outline-variant/40"
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
                   }`}
               >
                 <option value="Before Meals">Before Meals</option>
@@ -751,8 +915,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("stockCount")
-                  ? "border-amber-400"
-                  : "border-outline-variant/40"
+                    ? "border-amber-400"
+                    : "border-outline-variant/40"
                   }`}
               />
             </div>
@@ -773,6 +937,54 @@ export default function AddMedicationModal({
             />
           </div>
 
+          {activeGuidance && (
+            <div
+              className={`px-3.5 py-3 rounded-2xl border text-xs space-y-1.5 ${activeGuidance.hasInteraction
+                  ? "bg-amber-50/80 border-amber-300/80 text-amber-950"
+                  : "bg-surface-container-low border-outline-variant/40 text-on-surface"
+                }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <span
+                    className={`material-symbols-outlined text-[16px] ${activeGuidance.hasInteraction
+                        ? "text-amber-700"
+                        : "text-secondary"
+                      }`}
+                  >
+                    {activeGuidance.hasInteraction ? "health_and_safety" : "spa"}
+                  </span>
+                  <span>
+                    {activeGuidance.hasInteraction
+                      ? "Cabinet Interaction Note"
+                      : "Self-Care & Food Timing Tip"}
+                  </span>
+                </div>
+                {isCheckingInteraction && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-on-surface-variant">
+                    <Spinner className="w-3 h-3 text-secondary" />
+                    <span>Checking cabinet...</span>
+                  </span>
+                )}
+              </div>
+
+              {activeGuidance.hasInteraction && activeGuidance.summary && (
+                <p className="text-[11px] leading-relaxed text-amber-950">
+                  {activeGuidance.summary}
+                </p>
+              )}
+
+              {activeGuidance.foodTimingTip && (
+                <p className="text-[11px] leading-relaxed text-on-surface-variant">
+                  <strong className="text-on-surface font-semibold">
+                    Food &amp; Timing:
+                  </strong>{" "}
+                  {activeGuidance.foodTimingTip}
+                </p>
+              )}
+            </div>
+          )}
+
           {error && (
             <p
               role="alert"
@@ -782,7 +994,6 @@ export default function AddMedicationModal({
             </p>
           )}
 
-          {/* Action Buttons */}
           <div className="flex items-center justify-between gap-3 pt-4 border-t border-outline-variant/30 mt-2">
             <div>
               {onSkipDraft && (
