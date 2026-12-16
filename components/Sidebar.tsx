@@ -91,7 +91,7 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
     <>
       <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-primary text-on-primary z-50 flex items-center justify-between px-4 shadow-md">
         <Link href="/" className="flex items-center gap-2.5 press-scale group">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-secondary-fixed to-[#38e5b0] flex items-center justify-center text-primary shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-secondary-fixed to-[#38e5b0] flex items-center justify-center text-primary shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:rotate-3">
             <span className="material-symbols-outlined text-[20px] font-bold">medication</span>
           </div>
           <span className="font-bold text-lg tracking-tight">Tabura</span>
@@ -118,14 +118,14 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
 
       <aside
         className={`fixed top-0 bottom-0 left-0 w-72 bg-primary text-on-primary z-50 flex flex-col justify-between p-4 shadow-lg transition-[transform,opacity] duration-[240ms] ease-out lg:translate-x-0 lg:opacity-100 lg:pointer-events-auto ${mobileOpen
-            ? "max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
-            : "max-lg:-translate-x-full max-lg:opacity-0 max-lg:pointer-events-none"
+          ? "max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
+          : "max-lg:-translate-x-full max-lg:opacity-0 max-lg:pointer-events-none"
           }`}
       >
         <div className="flex flex-col gap-6">
           <div className="flex items-center justify-between px-2 pt-2">
             <Link href="/" className="flex items-center gap-3 group press-scale">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-secondary-fixed to-[#38e5b0] flex items-center justify-center text-primary shadow-md transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-secondary-fixed to-[#38e5b0] flex items-center justify-center text-primary shadow-md transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:rotate-3">
                 <span className="material-symbols-outlined text-[22px] font-bold -rotate-45">
                   pill
                 </span>
@@ -145,7 +145,7 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
           </div>
 
           <div className="px-1">
-            <div className="p-3 rounded-2xl bg-primary-container/80 border border-white/5 flex items-center gap-3">
+            <div className="p-3 rounded-2xl bg-primary-container/80 border border-white/5 flex items-center gap-3 transition-colors duration-200 hover:bg-primary-container">
               <div className="relative flex items-center justify-center">
                 <div className="w-3 h-3 rounded-full bg-secondary-fixed animate-ping absolute" />
                 <div className="w-2.5 h-2.5 rounded-full bg-secondary-fixed relative" />
@@ -163,7 +163,7 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
             {indicatorStyle && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 right-0 rounded-full bg-primary-container shadow-[0_0_18px_rgba(56,229,176,0.2)] transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+                className="pointer-events-none absolute left-0 right-0 rounded-full bg-primary-container shadow-[0_0_18px_rgba(56,229,176,0.22)] transition-[transform,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                   height: `${indicatorStyle.height}px`,
                   transform: `translate3d(0, ${indicatorStyle.top}px, 0)`,
@@ -189,15 +189,15 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
                   }}
                   aria-current={isActive ? "page" : undefined}
                   className={`group relative z-10 flex items-center justify-between px-4 py-2.5 rounded-full text-sm font-medium press-scale ${isActive
-                      ? `${!indicatorStyle
-                        ? "bg-primary-container shadow-[0_0_18px_rgba(56,229,176,0.2)]"
-                        : ""
-                      } text-secondary-fixed font-semibold`
-                      : "text-primary-fixed-dim hover:bg-white/5 hover:text-white"
+                    ? `${!indicatorStyle
+                      ? "bg-primary-container shadow-[0_0_18px_rgba(56,229,176,0.2)]"
+                      : ""
+                    } text-secondary-fixed font-semibold`
+                    : "text-primary-fixed-dim hover:bg-white/5 hover:text-white"
                     }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="material-symbols-outlined text-[20px] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-active:scale-95">
+                    <span className="material-symbols-outlined text-[20px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-95">
                       {item.icon}
                     </span>
                     <span>{item.label}</span>
@@ -218,7 +218,7 @@ export default function Sidebar({ user }: { user?: ShellUser | null }) {
         <div className="pt-4 border-t border-white/10 flex flex-col gap-2">
           <div className="p-2.5 rounded-2xl bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors duration-200">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-primary-container border border-secondary-fixed/40 flex items-center justify-center text-secondary-fixed font-bold text-sm shrink-0">
+              <div className="w-9 h-9 rounded-full bg-primary-container border border-secondary-fixed/40 flex items-center justify-center text-secondary-fixed font-bold text-sm shrink-0 transition-transform duration-200 hover:scale-105">
                 {initials}
               </div>
               <div className="flex flex-col min-w-0">

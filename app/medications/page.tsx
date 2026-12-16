@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import AddMedicationModal from "@/components/AddMedicationModal";
@@ -191,9 +191,29 @@ export default function MedicationsPage() {
   const [safetyTips, setSafetyTips] = useState<Record<string, SafetyTipState>>({});
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  const toastTimerRef = useRef<number | null>(null);
+  const loggedTimersRef = useRef<Record<string, number>>({});
+
   const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToastMsg(message);
-    setTimeout(() => setToastMsg(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      Object.values(loggedTimersRef.current).forEach((timerId) => {
+        window.clearTimeout(timerId);
+      });
+    };
   }, []);
 
   const applyMedicationRows = useCallback((rows: DbMedication[]) => {
@@ -219,24 +239,8 @@ export default function MedicationsPage() {
   }, [applyMedicationRows]);
 
   useEffect(() => {
-    let active = true;
-    getMedications()
-      .then((rows) => {
-        if (!active) return;
-        setLoadError(null);
-        applyMedicationRows(rows);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setLoadError(err instanceof Error ? err.message : "Unable to load medications.");
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [applyMedicationRows]);
+    void loadMedications();
+  }, [loadMedications]);
 
   useEffect(() => {
     try {
@@ -391,8 +395,13 @@ export default function MedicationsPage() {
       await loadMedications();
       setLoggedDoses((prev) => ({ ...prev, [id]: true }));
       showToast(`Dose logged for ${name}`);
-      setTimeout(() => {
+
+      if (loggedTimersRef.current[id] !== undefined) {
+        window.clearTimeout(loggedTimersRef.current[id]);
+      }
+      loggedTimersRef.current[id] = window.setTimeout(() => {
         setLoggedDoses((prev) => ({ ...prev, [id]: false }));
+        delete loggedTimersRef.current[id];
       }, 3000);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to log dose");
@@ -773,8 +782,8 @@ export default function MedicationsPage() {
                     {tip && !tip.loading && (
                       <div
                         className={`mb-4 p-3 rounded-2xl border text-[11px] leading-relaxed ${tip.hasInteraction
-                            ? "bg-amber-50/90 border-amber-300 text-amber-950"
-                            : "bg-secondary-fixed/15 border-secondary/30 text-on-surface"
+                          ? "bg-amber-50/90 border-amber-300 text-amber-950"
+                          : "bg-secondary-fixed/15 border-secondary/30 text-on-surface"
                           }`}
                       >
                         <div className="flex items-center justify-between font-bold mb-1">

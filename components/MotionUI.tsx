@@ -53,17 +53,18 @@ export function ActionButton({
       {...rest}
       disabled={disabled || isLoading}
       aria-busy={isLoading}
-      className={`press-scale disabled:cursor-not-allowed ${
-        isLoading ? "opacity-85" : ""
-      } ${className}`}
+      className={`press-scale disabled:cursor-not-allowed ${isLoading ? "opacity-85" : ""
+        } ${className}`}
     >
       {isLoading ? (
-        <span className="inline-flex items-center justify-center gap-2">
+        <span className="inline-flex items-center justify-center gap-2 animate-enter">
           <Spinner className="w-4 h-4" />
           {loadingLabel ? <span>{loadingLabel}</span> : children}
         </span>
       ) : (
-        children
+        <span className="inline-flex items-center justify-center gap-2">
+          {children}
+        </span>
       )}
     </button>
   );
@@ -103,39 +104,79 @@ export function SegmentedTabs<T extends string>({
 }: SegmentedTabsProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasMeasuredRef = useRef(false);
   const [pillRect, setPillRect] = useState<{ x: number; width: number; height: number } | null>(null);
+  const [shouldAnimatePill, setShouldAnimatePill] = useState(false);
 
   useEffect(() => {
     const updatePill = () => {
       const container = containerRef.current;
       const activeEl = itemRefs.current[value];
       if (!container || !activeEl) return;
-      setPillRect({
+
+      const nextRect = {
         x: activeEl.offsetLeft,
         width: activeEl.offsetWidth,
         height: activeEl.offsetHeight,
+      };
+
+      setPillRect((prev) => {
+        if (
+          prev &&
+          prev.x === nextRect.x &&
+          prev.width === nextRect.width &&
+          prev.height === nextRect.height
+        ) {
+          return prev;
+        }
+        return nextRect;
       });
+
+      if (!hasMeasuredRef.current) {
+        hasMeasuredRef.current = true;
+        window.requestAnimationFrame(() => {
+          setShouldAnimatePill(true);
+        });
+      }
     };
 
-    updatePill();
+    const rafId = window.requestAnimationFrame(updatePill);
     window.addEventListener("resize", updatePill);
-    return () => window.removeEventListener("resize", updatePill);
+
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(updatePill) : null;
+    if (observer && containerRef.current) {
+      observer.observe(containerRef.current);
+      Object.values(itemRefs.current).forEach((el) => {
+        if (el) observer.observe(el);
+      });
+    }
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", updatePill);
+      observer?.disconnect();
+    };
   }, [value, items]);
 
   return (
     <div
       ref={containerRef}
       role="tablist"
-      className={`relative inline-flex items-center ${containerClassName}`}
+      className={`relative inline-flex items-center select-none ${containerClassName}`}
     >
       {pillRect && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 rounded-full transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${pillClassName}`}
+          className={`pointer-events-none absolute left-0 top-0 rounded-full ${shouldAnimatePill
+            ? "transition-[transform,width,height] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+            : ""
+            } ${pillClassName}`}
           style={{
             width: `${pillRect.width}px`,
             height: `${pillRect.height}px`,
-            transform: `translate3d(${pillRect.x}px, -50%, 0)`,
+            transform: `translate3d(${pillRect.x}px, ${(containerRef.current?.clientHeight ?? pillRect.height) / 2 - pillRect.height / 2
+              }px, 0)`,
           }}
         />
       )}
@@ -152,9 +193,8 @@ export function SegmentedTabs<T extends string>({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(item.id)}
-            className={`relative z-10 rounded-full flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer press-scale transition-colors duration-200 ${buttonClassName} ${
-              isActive ? activeTextClassName : inactiveTextClassName
-            }`}
+            className={`relative z-10 rounded-full flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer press-scale transition-colors duration-200 ${buttonClassName} ${isActive ? activeTextClassName : inactiveTextClassName
+              }`}
           >
             {item.icon && (
               <span className="material-symbols-outlined text-base transition-transform duration-200">
@@ -164,11 +204,10 @@ export function SegmentedTabs<T extends string>({
             <span>{item.label}</span>
             {item.badge !== undefined && (
               <span
-                className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center transition-colors duration-200 ${
-                  isActive
-                    ? "bg-secondary-fixed text-primary"
-                    : "bg-surface-container-high text-on-surface-variant"
-                }`}
+                className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center transition-colors duration-200 ${isActive
+                  ? "bg-secondary-fixed text-primary"
+                  : "bg-surface-container-high text-on-surface-variant"
+                  }`}
               >
                 {item.badge}
               </span>

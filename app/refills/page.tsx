@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import { ActionButton, SegmentedTabs, ToastBanner } from "@/components/MotionUI";
@@ -58,17 +58,37 @@ export default function RefillsPage() {
   const [medications, setMedications] = useState<RefillMedication[]>([]);
   const [refillRequests, setRefillRequests] = useState<RefillRequestRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [deliveryPreference, setDeliveryPreference] = useState<"courier" | "pickup">("courier");
+  const [deliveryPreference, setDeliveryPreference] = useState<
+    "courier" | "pickup"
+  >("courier");
   const [requestingId, setRequestingId] = useState<string | null>(null);
   const [fulfillingId, setFulfillingId] = useState<string | null>(null);
   const [isConnectingChat, setIsConnectingChat] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const toastTimerRef = useRef<number | null>(null);
+  const chatTimerRef = useRef<number | null>(null);
+
   const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToastMessage(msg);
-    setTimeout(() => {
+    toastTimerRef.current = window.setTimeout(() => {
       setToastMessage(null);
+      toastTimerRef.current = null;
     }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      if (chatTimerRef.current !== null) {
+        window.clearTimeout(chatTimerRef.current);
+      }
+    };
   }, []);
 
   const refreshRefills = useCallback(async () => {
@@ -87,6 +107,7 @@ export default function RefillsPage() {
       })
       .catch(() => {
         if (!active) return;
+        showToast("Unable to load refill inventory");
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -94,7 +115,7 @@ export default function RefillsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [showToast]);
 
   const handleRequestRefill = async (med: RefillMedication) => {
     if (requestingId) return;
@@ -110,9 +131,13 @@ export default function RefillsPage() {
         pharmacy: pharmacyLabel,
       });
       await refreshRefills();
-      showToast(`Express refill order submitted for ${med.name} to ${pharmacyLabel}`);
+      showToast(
+        `Express refill order submitted for ${med.name} to ${pharmacyLabel}`
+      );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to submit refill request");
+      showToast(
+        err instanceof Error ? err.message : "Failed to submit refill request"
+      );
     } finally {
       setRequestingId(null);
     }
@@ -126,7 +151,9 @@ export default function RefillsPage() {
       await refreshRefills();
       showToast(`Refill fulfilled for ${medName} — supply updated`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to update refill status");
+      showToast(
+        err instanceof Error ? err.message : "Failed to update refill status"
+      );
     } finally {
       setFulfillingId(null);
     }
@@ -134,14 +161,19 @@ export default function RefillsPage() {
 
   const handleLivePharmacist = () => {
     if (isConnectingChat) return;
+    if (chatTimerRef.current !== null) {
+      window.clearTimeout(chatTimerRef.current);
+    }
     setIsConnectingChat(true);
-    setTimeout(() => {
+    chatTimerRef.current = window.setTimeout(() => {
+      chatTimerRef.current = null;
       setIsConnectingChat(false);
-      showToast("Connected to Walgreens #4912 pharmacist desk (Dr. Marcus Vance)");
+      showToast(
+        "Connected to Walgreens #4912 pharmacist desk (Dr. Marcus Vance)"
+      );
     }, 550);
   };
 
-  // Only flag chronic/ongoing prescriptions as urgent low-stock depletions
   const urgentMeds = medications.filter(
     (m) => !m.durationDays && m.stockCount <= m.lowStockAlert
   );
@@ -162,7 +194,9 @@ export default function RefillsPage() {
         ? urgentMeds
         : medications.filter((m) => !m.durationDays).slice(0, 5);
     if (itemsToOrder.length === 0) {
-      showToast("All active scripts are short-course treatments — no chronic reorders needed");
+      showToast(
+        "All active scripts are short-course treatments — no chronic reorders needed"
+      );
       return;
     }
 
@@ -175,7 +209,9 @@ export default function RefillsPage() {
     ];
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
-      showToast(`Copied ${itemsToOrder.length} item(s) to pharmacy reorder clipboard`);
+      showToast(
+        `Copied ${itemsToOrder.length} item(s) to pharmacy reorder clipboard`
+      );
     } catch {
       showToast("Unable to access clipboard");
     }
@@ -212,7 +248,8 @@ export default function RefillsPage() {
               Refill Logistics
             </h1>
             <p className="text-sm text-on-surface-variant">
-              Automated prescription synchronization prevents therapy interruptions.
+              Automated prescription synchronization prevents therapy
+              interruptions.
             </p>
           </div>
 
@@ -237,7 +274,8 @@ export default function RefillsPage() {
                 Urgent Depletion
               </span>
               <p className="text-2xl font-black text-red-950 mt-1">
-                {urgentMeds.length} Medication{urgentMeds.length === 1 ? "" : "s"}
+                {urgentMeds.length} Medication
+                {urgentMeds.length === 1 ? "" : "s"}
               </p>
               <p className="text-xs text-red-800/80 mt-1">
                 {topUrgent
@@ -246,7 +284,9 @@ export default function RefillsPage() {
               </p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-red-500/20 text-red-900 flex items-center justify-center flex-shrink-0">
-              <span className="material-symbols-outlined text-2xl">priority_high</span>
+              <span className="material-symbols-outlined text-2xl">
+                priority_high
+              </span>
             </div>
           </div>
 
@@ -264,7 +304,9 @@ export default function RefillsPage() {
               </p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-surface-container flex items-center justify-center text-primary flex-shrink-0">
-              <span className="material-symbols-outlined text-2xl">schedule</span>
+              <span className="material-symbols-outlined text-2xl">
+                schedule
+              </span>
             </div>
           </div>
 
@@ -273,13 +315,18 @@ export default function RefillsPage() {
               <span className="text-xs font-bold text-secondary uppercase tracking-wider block">
                 Pharmacy Network
               </span>
-              <p className="text-2xl font-black text-primary mt-1">Walgreens API</p>
+              <p className="text-2xl font-black text-primary mt-1">
+                Walgreens API
+              </p>
               <p className="text-xs text-secondary font-medium mt-1">
-                ✓ {refillRequests.length} Total Refill Order{refillRequests.length === 1 ? "" : "s"}
+                ✓ {refillRequests.length} Total Refill Order
+                {refillRequests.length === 1 ? "" : "s"}
               </p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-secondary-fixed/30 text-secondary flex items-center justify-center flex-shrink-0">
-              <span className="material-symbols-outlined text-2xl">sync_saved_locally</span>
+              <span className="material-symbols-outlined text-2xl">
+                sync_saved_locally
+              </span>
             </div>
           </div>
         </div>
@@ -288,8 +335,12 @@ export default function RefillsPage() {
           <div className="lg:col-span-7 flex flex-col gap-5">
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-error text-xl">priority_high</span>
-                <h2 className="text-xl font-bold text-primary">Active Prescription Monitor</h2>
+                <span className="material-symbols-outlined text-error text-xl">
+                  priority_high
+                </span>
+                <h2 className="text-xl font-bold text-primary">
+                  Active Prescription Monitor
+                </h2>
               </div>
               <span className="text-xs font-semibold text-on-surface-variant bg-surface-container px-3 py-1 rounded-full">
                 {medications.length} Tracked
@@ -307,25 +358,38 @@ export default function RefillsPage() {
               </div>
             ) : medications.length === 0 ? (
               <div className="rounded-3xl bg-surface-container-lowest p-8 shadow-sm border border-surface-variant/40 text-center">
-                <h3 className="text-lg font-bold text-primary mb-1">No Prescriptions Tracked</h3>
+                <h3 className="text-lg font-bold text-primary mb-1">
+                  No Prescriptions Tracked
+                </h3>
                 <p className="text-xs text-on-surface-variant mb-4">
-                  Add medications in your Digital Medicine Cabinet to monitor stock and request refills.
+                  Add medications in your Digital Medicine Cabinet to monitor
+                  stock and request refills.
                 </p>
                 <Link
                   href="/medications"
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary text-on-primary text-xs font-bold shadow-sm"
                 >
-                  <span className="material-symbols-outlined text-base">add_circle</span>
+                  <span className="material-symbols-outlined text-base">
+                    add_circle
+                  </span>
                   <span>Go to My Medications</span>
                 </Link>
               </div>
             ) : (
               medications.map((med) => {
-                const activeRefill = med.refills.find((r) => ACTIVE_REFILL_STATUSES.has(r.status));
-                const isShortCourse = Boolean(med.durationDays && med.durationDays > 0);
-                const isLow = !isShortCourse && med.stockCount <= med.lowStockAlert;
+                const activeRefill = med.refills.find((r) =>
+                  ACTIVE_REFILL_STATUSES.has(r.status)
+                );
+                const isShortCourse = Boolean(
+                  med.durationDays && med.durationDays > 0
+                );
+                const isLow =
+                  !isShortCourse && med.stockCount <= med.lowStockAlert;
                 const totalUnits = Math.max(med.stockCount, 30);
-                const pct = Math.min(100, Math.round((med.stockCount / totalUnits) * 100));
+                const pct = Math.min(
+                  100,
+                  Math.round((med.stockCount / totalUnits) * 100)
+                );
                 const runwayLabel = getDaysRunwayLabel(
                   med.stockCount,
                   med.frequency,
@@ -343,22 +407,29 @@ export default function RefillsPage() {
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pl-2">
                         <div className="flex items-start gap-4">
                           <div className="w-14 h-14 rounded-2xl bg-secondary-fixed/30 text-secondary flex flex-col items-center justify-center flex-shrink-0 font-bold">
-                            <span className="material-symbols-outlined text-2xl">local_shipping</span>
-                            <span className="text-[10px] -mt-1">{activeRefill.status}</span>
+                            <span className="material-symbols-outlined text-2xl">
+                              local_shipping
+                            </span>
+                            <span className="text-[10px] -mt-1">
+                              {activeRefill.status}
+                            </span>
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="text-lg font-bold text-primary">{med.name}</h3>
+                              <h3 className="text-lg font-bold text-primary">
+                                {med.name}
+                              </h3>
                               <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed/25 text-primary text-[10px] font-bold uppercase tracking-wider">
                                 Refill {activeRefill.status}
                               </span>
                             </div>
                             <p className="text-xs text-on-surface-variant mt-0.5">
-                              {med.dosage} • {med.frequency} • Qty +{activeRefill.quantity}
+                              {med.dosage} • {med.frequency} • Qty +
+                              {activeRefill.quantity}
                             </p>
                             <p className="text-xs text-on-surface-variant mt-1">
-                              {activeRefill.pharmacy || "Walgreens #4912"} • Requested{" "}
-                              {formatShortDate(activeRefill.requestedAt)}
+                              {activeRefill.pharmacy || "Walgreens #4912"} •
+                              Requested {formatShortDate(activeRefill.requestedAt)}
                             </p>
                           </div>
                         </div>
@@ -376,7 +447,9 @@ export default function RefillsPage() {
                             type="button"
                             isLoading={fulfillingId === activeRefill.id}
                             loadingLabel="Fulfilling..."
-                            onClick={() => void handleMarkFulfilled(activeRefill.id, med.name)}
+                            onClick={() =>
+                              void handleMarkFulfilled(activeRefill.id, med.name)
+                            }
                             className="px-4 py-1.5 rounded-full bg-secondary text-on-secondary text-xs font-bold cursor-pointer shadow-xs"
                           >
                             Mark Fulfilled (+{activeRefill.quantity})
@@ -395,8 +468,8 @@ export default function RefillsPage() {
                           <div className="flex flex-col items-center gap-1">
                             <span
                               className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 2
-                                  ? "bg-secondary text-on-secondary"
-                                  : "bg-secondary-fixed text-primary font-bold animate-pulse"
+                                ? "bg-secondary text-on-secondary"
+                                : "bg-secondary-fixed text-primary font-bold animate-pulse"
                                 }`}
                             >
                               {step >= 2 ? "✓" : "•"}
@@ -406,8 +479,8 @@ export default function RefillsPage() {
                           <div className="flex flex-col items-center gap-1">
                             <span
                               className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 3
-                                  ? "bg-secondary text-on-secondary"
-                                  : "bg-surface-container text-on-surface-variant"
+                                ? "bg-secondary text-on-secondary"
+                                : "bg-surface-container text-on-surface-variant"
                                 }`}
                             >
                               {step >= 3 ? "✓" : "3"}
@@ -417,8 +490,8 @@ export default function RefillsPage() {
                           <div className="flex flex-col items-center gap-1">
                             <span
                               className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${step >= 4
-                                  ? "bg-secondary text-on-secondary"
-                                  : "bg-surface-container text-on-surface-variant"
+                                ? "bg-secondary text-on-secondary"
+                                : "bg-surface-container text-on-surface-variant"
                                 }`}
                             >
                               {step >= 4 ? "✓" : "4"}
@@ -441,12 +514,18 @@ export default function RefillsPage() {
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pl-2">
                         <div className="flex items-start gap-4">
                           <div className="w-14 h-14 rounded-2xl bg-red-100 text-red-900 flex flex-col items-center justify-center flex-shrink-0 font-bold">
-                            <span className="material-symbols-outlined text-2xl">pill</span>
-                            <span className="text-[10px] -mt-1">{med.stockCount} left</span>
+                            <span className="material-symbols-outlined text-2xl">
+                              pill
+                            </span>
+                            <span className="text-[10px] -mt-1">
+                              {med.stockCount} left
+                            </span>
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="text-lg font-bold text-primary">{med.name}</h3>
+                              <h3 className="text-lg font-bold text-primary">
+                                {med.name}
+                              </h3>
                               <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold uppercase tracking-wider">
                                 Low Supply ({runwayLabel})
                               </span>
@@ -455,7 +534,8 @@ export default function RefillsPage() {
                               {med.dosage} • {med.frequency}
                             </p>
                             <p className="text-xs text-on-surface-variant mt-1">
-                              {med.instructions || "Standard refill window active"}
+                              {med.instructions ||
+                                "Standard refill window active"}
                             </p>
                           </div>
                         </div>
@@ -464,7 +544,9 @@ export default function RefillsPage() {
                           <span className="text-[11px] text-on-surface-variant block">
                             Refill Quantity
                           </span>
-                          <span className="text-sm font-bold text-secondary">30 units</span>
+                          <span className="text-sm font-bold text-secondary">
+                            30 units
+                          </span>
                         </div>
                       </div>
 
@@ -478,7 +560,10 @@ export default function RefillsPage() {
                           </span>
                         </div>
                         <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-                          <div className="h-full rounded-full bg-error" style={{ width: `${pct}%` }} />
+                          <div
+                            className="h-full rounded-full bg-error"
+                            style={{ width: `${pct}%` }}
+                          />
                         </div>
                       </div>
 
@@ -526,23 +611,30 @@ export default function RefillsPage() {
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pl-2">
                       <div className="flex items-start gap-4">
                         <div className="w-14 h-14 rounded-2xl bg-surface-container text-primary flex flex-col items-center justify-center flex-shrink-0 font-bold">
-                          <span className="material-symbols-outlined text-2xl">medication</span>
-                          <span className="text-[10px] -mt-1">{med.stockCount} left</span>
+                          <span className="material-symbols-outlined text-2xl">
+                            medication
+                          </span>
+                          <span className="text-[10px] -mt-1">
+                            {med.stockCount} left
+                          </span>
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-lg font-bold text-primary">{med.name}</h3>
+                            <h3 className="text-lg font-bold text-primary">
+                              {med.name}
+                            </h3>
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${isShortCourse
-                                  ? "bg-secondary-fixed/25 text-primary font-bold"
-                                  : "bg-surface-container text-on-surface-variant"
+                                ? "bg-secondary-fixed/25 text-primary font-bold"
+                                : "bg-surface-container text-on-surface-variant"
                                 }`}
                             >
                               {runwayLabel}
                             </span>
                           </div>
                           <p className="text-xs text-on-surface-variant mt-0.5">
-                            {med.dosage} • {med.frequency} • {med.stockCount} / {totalUnits} units remaining
+                            {med.dosage} • {med.frequency} • {med.stockCount} /{" "}
+                            {totalUnits} units remaining
                           </p>
                           <p className="text-xs text-secondary font-medium mt-1">
                             {isShortCourse
@@ -579,13 +671,17 @@ export default function RefillsPage() {
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-primary-container text-on-primary flex items-center justify-center shadow-sm">
-                      <span className="material-symbols-outlined text-2xl">local_pharmacy</span>
+                      <span className="material-symbols-outlined text-2xl">
+                        local_pharmacy
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-secondary uppercase tracking-widest block font-bold">
                         Designated Dispensary
                       </span>
-                      <h3 className="text-lg font-bold text-primary">Walgreens #4912</h3>
+                      <h3 className="text-lg font-bold text-primary">
+                        Walgreens #4912
+                      </h3>
                     </div>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed/25 text-primary text-xs font-bold">
@@ -595,19 +691,31 @@ export default function RefillsPage() {
 
                 <div className="bg-surface-container-low p-4 rounded-2xl mb-4 border border-surface-variant/30 space-y-2">
                   <div className="flex items-start gap-2 text-xs text-on-surface">
-                    <span className="material-symbols-outlined text-secondary text-base">pin_drop</span>
+                    <span className="material-symbols-outlined text-secondary text-base">
+                      pin_drop
+                    </span>
                     <div>
                       <p className="font-semibold">1204 Oak Street, Suite A</p>
-                      <p className="text-on-surface-variant">San Francisco, CA 94117</p>
+                      <p className="text-on-surface-variant">
+                        San Francisco, CA 94117
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-on-surface-variant pt-2 border-t border-surface-variant/30">
-                    <span className="material-symbols-outlined text-base text-secondary">schedule</span>
-                    <span>Open Today until 10:00 PM • Drive-thru available</span>
+                    <span className="material-symbols-outlined text-base text-secondary">
+                      schedule
+                    </span>
+                    <span>
+                      Open Today until 10:00 PM • Drive-thru available
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-                    <span className="material-symbols-outlined text-base text-secondary">badge</span>
-                    <span>Pharmacist on Duty: Dr. Marcus Vance, PharmD</span>
+                    <span className="material-symbols-outlined text-base text-secondary">
+                      badge
+                    </span>
+                    <span>
+                      Pharmacist on Duty: Dr. Marcus Vance, PharmD
+                    </span>
                   </div>
                 </div>
               </div>
@@ -617,7 +725,9 @@ export default function RefillsPage() {
                   href="tel:2125550198"
                   className="flex-1 py-2.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold text-xs press-scale flex items-center justify-center gap-1.5"
                 >
-                  <span className="material-symbols-outlined text-base">call</span>
+                  <span className="material-symbols-outlined text-base">
+                    call
+                  </span>
                   <span>(212) 555-0198</span>
                 </a>
                 <ActionButton
@@ -653,11 +763,15 @@ export default function RefillsPage() {
               <div className="space-y-2 text-xs text-on-primary-container mb-4">
                 <div className="flex justify-between">
                   <span>Member ID</span>
-                  <span className="font-mono text-on-primary font-bold">BCBS-8821940</span>
+                  <span className="font-mono text-on-primary font-bold">
+                    BCBS-8821940
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span>RxBIN / PCN</span>
-                  <span className="font-mono text-on-primary">004336 / ADV</span>
+                  <span className="font-mono text-on-primary">
+                    004336 / ADV
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span>RxGroup</span>
@@ -665,7 +779,9 @@ export default function RefillsPage() {
                 </div>
                 <div className="flex justify-between pt-2 border-t border-white/10">
                   <span>Tier 1 Generic Copay</span>
-                  <span className="font-bold text-secondary-fixed">$0.00 Copay</span>
+                  <span className="font-bold text-secondary-fixed">
+                    $0.00 Copay
+                  </span>
                 </div>
               </div>
 
@@ -675,7 +791,9 @@ export default function RefillsPage() {
             </div>
 
             <div className="rounded-3xl bg-surface-container-lowest p-6 shadow-sm border border-surface-variant/40">
-              <h4 className="text-sm font-bold text-primary mb-3">Refill History</h4>
+              <h4 className="text-sm font-bold text-primary mb-3">
+                Refill History
+              </h4>
               {refillRequests.length === 0 ? (
                 <p className="text-xs text-on-surface-variant">
                   No refill requests submitted yet.
@@ -686,8 +804,8 @@ export default function RefillsPage() {
                     <div
                       key={req.id}
                       className={`flex items-center justify-between text-xs ${idx < Math.min(refillRequests.length, 6) - 1
-                          ? "pb-2 border-b border-surface-variant/30"
-                          : ""
+                        ? "pb-2 border-b border-surface-variant/30"
+                        : ""
                         }`}
                     >
                       <div>
@@ -695,16 +813,16 @@ export default function RefillsPage() {
                           {req.medication.name} {req.medication.dosage}
                         </p>
                         <p className="text-[10px] text-on-surface-variant">
-                          {formatShortDate(req.requestedAt)} • {req.quantity} units •{" "}
-                          {req.pharmacy || "Walgreens #4912"}
+                          {formatShortDate(req.requestedAt)} • {req.quantity}{" "}
+                          units • {req.pharmacy || "Walgreens #4912"}
                         </p>
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${req.status === "FULFILLED"
-                            ? "bg-secondary-fixed/25 text-primary"
-                            : req.status === "CANCELLED"
-                              ? "bg-error-container/30 text-error"
-                              : "bg-amber-100 text-amber-900"
+                          ? "bg-secondary-fixed/25 text-primary"
+                          : req.status === "CANCELLED"
+                            ? "bg-error-container/30 text-error"
+                            : "bg-amber-100 text-amber-900"
                           }`}
                       >
                         {req.status}

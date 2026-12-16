@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import DoctorSummaryModal from "@/components/DoctorSummaryModal";
@@ -33,11 +33,17 @@ function formatShortDate(value: Date | string | null | undefined): string {
     });
 }
 
-function getCourseDuration(start: Date | string, end: Date | string | null | undefined): string {
+function getCourseDuration(
+    start: Date | string,
+    end: Date | string | null | undefined
+): string {
     const s = new Date(start);
     const e = end ? new Date(end) : new Date();
     if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "—";
-    const days = Math.max(1, Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)));
+    const days = Math.max(
+        1,
+        Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24))
+    );
     return `${days}-day course`;
 }
 
@@ -61,15 +67,33 @@ export default function TreatmentHistoryPage() {
     const [meds, setMeds] = useState<DbMedication[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedYear, setSelectedYear] = useState<string>("All");
-    const [activeTab, setActiveTab] = useState<"all" | "completed" | "active" | "reactions">("all");
+    const [activeTab, setActiveTab] = useState<
+        "all" | "completed" | "active" | "reactions"
+    >("all");
     const [searchQuery, setSearchQuery] = useState("");
     const [actionId, setActionId] = useState<string | null>(null);
     const [toastMsg, setToastMsg] = useState<string | null>(null);
     const [isSummaryOpen, setIsSummaryOpen] = useState(false);
 
+    const toastTimerRef = useRef<number | null>(null);
+
     const showToast = useCallback((msg: string) => {
+        if (toastTimerRef.current !== null) {
+            window.clearTimeout(toastTimerRef.current);
+        }
         setToastMsg(msg);
-        setTimeout(() => setToastMsg(null), 3200);
+        toastTimerRef.current = window.setTimeout(() => {
+            setToastMsg(null);
+            toastTimerRef.current = null;
+        }, 3200);
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current !== null) {
+                window.clearTimeout(toastTimerRef.current);
+            }
+        };
     }, []);
 
     const loadData = useCallback(async () => {
@@ -95,7 +119,9 @@ export default function TreatmentHistoryPage() {
     }, [meds]);
 
     const activeMeds = meds.filter((m) => (m.status ?? "ACTIVE") !== "COMPLETED");
-    const completedMeds = meds.filter((m) => (m.status ?? "ACTIVE") === "COMPLETED");
+    const completedMeds = meds.filter(
+        (m) => (m.status ?? "ACTIVE") === "COMPLETED"
+    );
     const reactionMeds = meds.filter((m) => hasReactionNote(m.outcomeNotes));
 
     const totalDosesLogged = meds.reduce((acc, m) => acc + m.doseLogs.length, 0);
@@ -104,7 +130,9 @@ export default function TreatmentHistoryPage() {
         0
     );
     const overallAdherence =
-        totalDosesLogged > 0 ? Math.round((totalDosesTaken / totalDosesLogged) * 100) : 100;
+        totalDosesLogged > 0
+            ? Math.round((totalDosesTaken / totalDosesLogged) * 100)
+            : 100;
 
     const completionRate =
         meds.length > 0 ? Math.round((completedMeds.length / meds.length) * 100) : 0;
@@ -137,6 +165,10 @@ export default function TreatmentHistoryPage() {
             await reactivateMedicationCourse(id);
             await loadData();
             showToast(`Restored ${name} to Active Medications`);
+        } catch (err) {
+            showToast(
+                err instanceof Error ? err.message : `Could not restore ${name}`
+            );
         } finally {
             setActionId(null);
         }
@@ -148,6 +180,10 @@ export default function TreatmentHistoryPage() {
             await deleteMedication(id);
             await loadData();
             showToast(`Deleted ${name} from records`);
+        } catch (err) {
+            showToast(
+                err instanceof Error ? err.message : `Could not delete ${name}`
+            );
         } finally {
             setActionId(null);
         }
@@ -159,19 +195,18 @@ export default function TreatmentHistoryPage() {
             subtitle="Chronological Prescription Archive • Clinical Outcomes & Reaction Log"
         >
             <div className="flex flex-col w-full gap-6">
-                {/* Top Header Row matching Stitch mockup */}
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
                         <h1 className="text-3xl font-extrabold text-primary tracking-tight">
                             Treatment History
                         </h1>
                         <p className="text-xs text-on-surface-variant mt-1">
-                            Complete chronological archive of past prescriptions, short-course therapies, and clinical outcomes
+                            Complete chronological archive of past prescriptions,
+                            short-course therapies, and clinical outcomes
                         </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 print:hidden">
-                        {/* Year Filter Pills */}
                         <div className="flex items-center bg-surface-container-lowest p-1 rounded-full border border-surface-variant/40">
                             {years.map((yr) => (
                                 <button
@@ -201,7 +236,6 @@ export default function TreatmentHistoryPage() {
                     </div>
                 </div>
 
-                {/* 4-Card KPI Summary Strip */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     <div className="bg-surface-container-lowest rounded-2xl p-5 border border-surface-variant/40 shadow-xs">
                         <span className="text-[11px] font-semibold text-on-surface-variant block mb-1">
@@ -222,7 +256,9 @@ export default function TreatmentHistoryPage() {
                             Completed Regimens
                         </span>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-2xl font-extrabold text-primary">{completionRate}%</span>
+                            <span className="text-2xl font-extrabold text-primary">
+                                {completionRate}%
+                            </span>
                             <span className="text-xs text-on-surface-variant">
                                 ({completedMeds.length} of {meds.length})
                             </span>
@@ -237,7 +273,9 @@ export default function TreatmentHistoryPage() {
                             Dose Adherence Rate
                         </span>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-2xl font-extrabold text-primary">{overallAdherence}%</span>
+                            <span className="text-2xl font-extrabold text-primary">
+                                {overallAdherence}%
+                            </span>
                             <span className="text-xs text-on-surface-variant">logged</span>
                         </div>
                         <span className="text-[11px] text-secondary font-semibold mt-1 block">
@@ -262,14 +300,22 @@ export default function TreatmentHistoryPage() {
                     </div>
                 </div>
 
-                {/* Filter Pills + Search Row */}
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 print:hidden">
                     <div className="flex flex-wrap items-center gap-2">
                         {[
                             { id: "all" as const, label: `All Records (${meds.length})` },
-                            { id: "completed" as const, label: `Completed Courses (${completedMeds.length})` },
-                            { id: "active" as const, label: `Ongoing Active (${activeMeds.length})` },
-                            { id: "reactions" as const, label: `Reaction Notes (${reactionMeds.length})` },
+                            {
+                                id: "completed" as const,
+                                label: `Completed Courses (${completedMeds.length})`,
+                            },
+                            {
+                                id: "active" as const,
+                                label: `Ongoing Active (${activeMeds.length})`,
+                            },
+                            {
+                                id: "reactions" as const,
+                                label: `Reaction Notes (${reactionMeds.length})`,
+                            },
                         ].map((tab) => (
                             <button
                                 key={tab.id}
@@ -299,9 +345,7 @@ export default function TreatmentHistoryPage() {
                     </div>
                 </div>
 
-                {/* Main 2-Column Content Grid (Left Timeline + Right Clinical Cards) */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* Left Column: Chronological Timeline (8 cols) */}
                     <div className="lg:col-span-8">
                         {isLoading ? (
                             <div className="bg-surface-container-lowest rounded-3xl p-8 text-center text-xs text-on-surface-variant border border-surface-variant/40">
@@ -310,7 +354,9 @@ export default function TreatmentHistoryPage() {
                         ) : filteredTimeline.length === 0 ? (
                             <div className="bg-surface-container-lowest rounded-3xl p-10 border border-surface-variant/40 text-center">
                                 <div className="w-12 h-12 rounded-2xl bg-secondary-fixed/20 text-secondary flex items-center justify-center mx-auto mb-3">
-                                    <span className="material-symbols-outlined text-2xl">history_edu</span>
+                                    <span className="material-symbols-outlined text-2xl">
+                                        history_edu
+                                    </span>
                                 </div>
                                 <h3 className="text-base font-bold text-primary mb-1">
                                     {meds.length === 0
@@ -319,10 +365,14 @@ export default function TreatmentHistoryPage() {
                                 </h3>
                                 <p className="text-xs text-on-surface-variant max-w-md mx-auto mb-4">
                                     Add a medication or archive a finished course from{" "}
-                                    <Link href="/medications" className="text-secondary font-bold underline">
+                                    <Link
+                                        href="/medications"
+                                        className="text-secondary font-bold underline"
+                                    >
                                         My Medications
                                     </Link>{" "}
-                                    using <strong>Complete &amp; Archive Course</strong> to build your clinical timeline.
+                                    using <strong>Complete &amp; Archive Course</strong> to build
+                                    your clinical timeline.
                                 </p>
                             </div>
                         ) : (
@@ -330,10 +380,14 @@ export default function TreatmentHistoryPage() {
                                 {filteredTimeline.map((med) => {
                                     const isCompleted = (med.status ?? "ACTIVE") === "COMPLETED";
                                     const isReaction = hasReactionNote(med.outcomeNotes);
-                                    const takenCount = med.doseLogs.filter((d) => d.status === "TAKEN").length;
+                                    const takenCount = med.doseLogs.filter(
+                                        (d) => d.status === "TAKEN"
+                                    ).length;
                                     const totalLogs = med.doseLogs.length;
                                     const adherencePct =
-                                        totalLogs > 0 ? Math.round((takenCount / totalLogs) * 100) : null;
+                                        totalLogs > 0
+                                            ? Math.round((takenCount / totalLogs) * 100)
+                                            : null;
 
                                     const dotColor = isReaction
                                         ? "bg-error"
@@ -358,7 +412,6 @@ export default function TreatmentHistoryPage() {
                                             key={med.id}
                                             className="relative bg-surface-container-lowest rounded-2xl p-5 border border-surface-variant/40 shadow-xs hover:shadow-sm transition-shadow"
                                         >
-                                            {/* Timeline Node Dot */}
                                             <span
                                                 className={`w-3 h-3 rounded-full ring-4 ring-surface ${dotColor} absolute -left-[31px] top-6`}
                                             />
@@ -367,11 +420,14 @@ export default function TreatmentHistoryPage() {
                                                 <div>
                                                     <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant block">
                                                         {formatMonthYear(med.endedAt ?? med.createdAt)} •{" "}
-                                                        {formatShortDate(med.createdAt)} → {formatShortDate(med.endedAt)}
+                                                        {formatShortDate(med.createdAt)} →{" "}
+                                                        {formatShortDate(med.endedAt)}
                                                     </span>
                                                     <h3 className="text-base font-bold text-primary mt-0.5">
                                                         {med.name}{" "}
-                                                        <span className="font-semibold text-on-surface">{med.dosage}</span>
+                                                        <span className="font-semibold text-on-surface">
+                                                            {med.dosage}
+                                                        </span>
                                                         {med.condition && (
                                                             <span className="text-xs font-normal text-on-surface-variant">
                                                                 {" "}
@@ -411,13 +467,14 @@ export default function TreatmentHistoryPage() {
                                                 </span>
                                             </div>
 
-                                            {/* Clinical Note Box matching Stitch mockup */}
                                             <div className="bg-surface-container-low rounded-xl p-3 border border-surface-variant/30 text-xs text-on-surface flex items-start gap-2">
                                                 <span className="material-symbols-outlined text-sm text-secondary mt-0.5">
                                                     clinical_notes
                                                 </span>
                                                 <div>
-                                                    <span className="font-bold text-primary">Clinical Note: </span>
+                                                    <span className="font-bold text-primary">
+                                                        Clinical Note:{" "}
+                                                    </span>
                                                     <span className="text-on-surface-variant">
                                                         {med.outcomeNotes ||
                                                             med.instructions ||
@@ -426,17 +483,20 @@ export default function TreatmentHistoryPage() {
                                                 </div>
                                             </div>
 
-                                            {/* Subtle Action Footer */}
                                             {isCompleted && (
                                                 <div className="flex items-center justify-end gap-2 mt-3 pt-2.5 border-t border-surface-variant/30 print:hidden">
                                                     <ActionButton
                                                         type="button"
                                                         isLoading={actionId === med.id}
                                                         loadingLabel="Restoring..."
-                                                        onClick={() => void handleReactivate(med.id, med.name)}
+                                                        onClick={() =>
+                                                            void handleReactivate(med.id, med.name)
+                                                        }
                                                         className="px-3 py-1 rounded-full bg-secondary-fixed/25 hover:bg-secondary-fixed text-primary text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                                                     >
-                                                        <span className="material-symbols-outlined text-xs">restart_alt</span>
+                                                        <span className="material-symbols-outlined text-xs">
+                                                            restart_alt
+                                                        </span>
                                                         <span>Restart Course</span>
                                                     </ActionButton>
                                                     <button
@@ -456,9 +516,7 @@ export default function TreatmentHistoryPage() {
                         )}
                     </div>
 
-                    {/* Right Column: Clinical Summary Cards (4 cols) */}
                     <div className="lg:col-span-4 space-y-5">
-                        {/* Card 1: Active Regimen Snapshot */}
                         <div className="bg-surface-container-lowest rounded-2xl p-5 border border-surface-variant/40 shadow-xs">
                             <div className="flex items-center justify-between mb-3">
                                 <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
@@ -484,7 +542,9 @@ export default function TreatmentHistoryPage() {
                                             className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low border border-surface-variant/30"
                                         >
                                             <div className="min-w-0">
-                                                <p className="text-xs font-bold text-primary truncate">{m.name}</p>
+                                                <p className="text-xs font-bold text-primary truncate">
+                                                    {m.name}
+                                                </p>
                                                 <p className="text-[11px] text-on-surface-variant truncate">
                                                     {m.dosage} • {m.frequency}
                                                 </p>
@@ -498,7 +558,6 @@ export default function TreatmentHistoryPage() {
                             )}
                         </div>
 
-                        {/* Card 2: Dark Emerald Clinical Outcome Highlights (Matching Stitch Dark Card) */}
                         <div className="bg-primary text-on-primary rounded-2xl p-5 shadow-sm space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-bold text-secondary-fixed">
@@ -534,16 +593,20 @@ export default function TreatmentHistoryPage() {
                             </div>
                         </div>
 
-                        {/* Card 3: Reaction & Contraindication Record (Matching Stitch Pink/Red Card) */}
                         <div className="bg-red-50/90 border border-red-200 rounded-2xl p-5 space-y-2.5">
                             <div className="flex items-center justify-between text-red-900">
-                                <span className="text-xs font-bold">Reaction &amp; Side-Effect Record</span>
-                                <span className="material-symbols-outlined text-base text-error">warning</span>
+                                <span className="text-xs font-bold">
+                                    Reaction &amp; Side-Effect Record
+                                </span>
+                                <span className="material-symbols-outlined text-base text-error">
+                                    warning
+                                </span>
                             </div>
 
                             {reactionMeds.length === 0 ? (
                                 <p className="text-xs text-red-950/80 leading-relaxed">
-                                    No drug allergies or adverse reactions have been flagged in your archived notes yet.
+                                    No drug allergies or adverse reactions have been flagged in
+                                    your archived notes yet.
                                 </p>
                             ) : (
                                 <div className="space-y-2">
@@ -555,7 +618,9 @@ export default function TreatmentHistoryPage() {
                                             <p className="font-bold text-red-900">
                                                 {rm.name} ({rm.dosage})
                                             </p>
-                                            <p className="text-[11px] text-red-950/80 mt-0.5">{rm.outcomeNotes}</p>
+                                            <p className="text-[11px] text-red-950/80 mt-0.5">
+                                                {rm.outcomeNotes}
+                                            </p>
                                         </div>
                                     ))}
                                 </div>
@@ -568,7 +633,9 @@ export default function TreatmentHistoryPage() {
                     isOpen={isSummaryOpen}
                     onClose={() => setIsSummaryOpen(false)}
                     medications={meds}
-                    periodLabel={selectedYear === "All" ? "All Logged Years" : `Year ${selectedYear}`}
+                    periodLabel={
+                        selectedYear === "All" ? "All Logged Years" : `Year ${selectedYear}`
+                    }
                 />
 
                 <ToastBanner

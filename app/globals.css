@@ -60,18 +60,20 @@
 }
 
 /* ==========================================================================
-   Motion System — GPU-accelerated (transform & opacity only, 150ms-300ms)
+   Motion System — GPU-accelerated (transform & opacity only)
    ========================================================================== */
 
 :root {
   --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 8px, 0);
   }
+
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
@@ -81,8 +83,9 @@
 @keyframes modalPopIn {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.98);
+    transform: translate3d(0, 10px, 0) scale(0.97);
   }
+
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
@@ -94,6 +97,7 @@
     opacity: 0;
     transform: translate3d(0, 6px, 0) scale(0.97);
   }
+
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
@@ -104,6 +108,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -114,9 +119,22 @@
     opacity: 0;
     transform: translate3d(24px, 0, 0);
   }
+
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ambientDrift {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(14px, -10px, 0) scale(1.06);
   }
 }
 
@@ -124,27 +142,30 @@
   0% {
     transform: translate3d(-100%, 0, 0);
   }
+
   100% {
     transform: translate3d(100%, 0, 0);
   }
 }
 
 @keyframes skeletonPulse {
+
   0%,
   100% {
     opacity: 0.72;
   }
+
   50% {
     opacity: 1;
   }
 }
 
 .animate-enter {
-  animation: fadeSlideUp 220ms var(--ease-snappy) both;
+  animation: fadeSlideUp 260ms var(--ease-fluid) both;
 }
 
 .animate-modal-in {
-  animation: modalPopIn 220ms var(--ease-snappy) both;
+  animation: modalPopIn 240ms var(--ease-snappy) both;
 }
 
 .animate-popover-in {
@@ -156,25 +177,41 @@
 }
 
 .animate-drawer-in {
-  animation: drawerSlideIn 240ms var(--ease-snappy) both;
+  animation: drawerSlideIn 260ms var(--ease-snappy) both;
 }
 
 .animate-toast-in {
-  animation: modalPopIn 220ms var(--ease-snappy) both;
+  animation: modalPopIn 240ms var(--ease-snappy) both;
 }
 
-/* Tactile press micro-interaction using GPU transform only */
+.ambient-drift {
+  animation: ambientDrift 8s var(--ease-fluid) infinite;
+}
+
+/* Tactile hover lift + press micro-interaction using GPU transform only */
+.hover-lift {
+  transition:
+    transform 220ms var(--ease-fluid),
+    box-shadow 220ms var(--ease-fluid),
+    border-color 200ms ease-out;
+}
+
+.hover-lift:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 24px -10px rgba(0, 36, 36, 0.14);
+}
+
 .press-scale {
   transition:
-    transform 150ms var(--ease-snappy),
-    opacity 150ms ease-out,
+    transform 160ms var(--ease-snappy),
+    opacity 160ms ease-out,
     background-color 180ms ease-out,
     color 180ms ease-out,
     border-color 180ms ease-out;
 }
 
 .press-scale:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 /* Hardware-accelerated skeleton shimmer placeholder (transform + opacity only) */
@@ -189,12 +226,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.65) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.65) 50%,
+      transparent 100%);
   transform: translate3d(-100%, 0, 0);
   animation: skeletonSweep 1.35s var(--ease-snappy) infinite;
 }
@@ -210,18 +245,17 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(89, 253, 198, 0.2) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(89, 253, 198, 0.2) 50%,
+      transparent 100%);
   transform: translate3d(-100%, 0, 0);
   animation: skeletonSweep 1.35s var(--ease-snappy) infinite;
 }
 
 /* Accessibility: respect user motion preferences */
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -236,6 +270,7 @@
     display: none;
   }
 
+  .hover-lift:hover,
   .press-scale:active:not(:disabled) {
     transform: none;
   }
@@ -267,13 +302,16 @@
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #c0c8c7;
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #717978;
 }

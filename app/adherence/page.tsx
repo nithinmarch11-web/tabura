@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import DoctorSummaryModal from "@/components/DoctorSummaryModal";
@@ -23,11 +23,27 @@ interface DayAdherence {
 }
 
 function startOfLocalDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    0,
+    0,
+    0,
+    0
+  );
 }
 
 function endOfLocalDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    23,
+    59,
+    59,
+    999
+  );
 }
 
 function toDayKey(date: Date): string {
@@ -37,7 +53,10 @@ function toDayKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function getRangeBounds(range: TimeRange, today: Date): { start: Date; end: Date } {
+function getRangeBounds(
+  range: TimeRange,
+  today: Date
+): { start: Date; end: Date } {
   const end = endOfLocalDay(today);
   if (range === "ytd") {
     return {
@@ -47,12 +66,24 @@ function getRangeBounds(range: TimeRange, today: Date): { start: Date; end: Date
   }
   const daysBack = range === "7d" ? 6 : range === "30d" ? 29 : 89;
   return {
-    start: new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysBack, 0, 0, 0, 0),
+    start: new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - daysBack,
+      0,
+      0,
+      0,
+      0
+    ),
     end,
   };
 }
 
-function computeRangeStats(allLogs: DbDoseLog[], range: TimeRange, today: Date) {
+function computeRangeStats(
+  allLogs: DbDoseLog[],
+  range: TimeRange,
+  today: Date
+) {
   const { start, end } = getRangeBounds(range, today);
   const spanMs = end.getTime() - start.getTime() + 1;
   const prevStart = new Date(start.getTime() - spanMs);
@@ -77,7 +108,9 @@ function computeRangeStats(allLogs: DbDoseLog[], range: TimeRange, today: Date) 
   const rateNum = total > 0 ? (taken.length / total) * 100 : 0;
   const prevRateNum =
     inPrevRange.length > 0
-      ? (inPrevRange.filter((l) => l.status === "TAKEN").length / inPrevRange.length) * 100
+      ? (inPrevRange.filter((l) => l.status === "TAKEN").length /
+        inPrevRange.length) *
+      100
       : null;
 
   const delta =
@@ -85,11 +118,15 @@ function computeRangeStats(allLogs: DbDoseLog[], range: TimeRange, today: Date) 
       ? "No logs in range"
       : prevRateNum === null
         ? "First tracked period"
-        : `${rateNum - prevRateNum >= 0 ? "+" : ""}${(rateNum - prevRateNum).toFixed(1)}% vs prev`;
+        : `${rateNum - prevRateNum >= 0 ? "+" : ""}${(
+          rateNum - prevRateNum
+        ).toFixed(1)}% vs prev`;
 
   const onTimeCount = taken.filter((l) => {
     if (!l.takenAt) return true;
-    const diffMs = Math.abs(new Date(l.takenAt).getTime() - new Date(l.scheduledAt).getTime());
+    const diffMs = Math.abs(
+      new Date(l.takenAt).getTime() - new Date(l.scheduledAt).getTime()
+    );
     return diffMs <= 60 * 60 * 1000;
   }).length;
 
@@ -175,12 +212,20 @@ function buildHeatmapData(allLogs: DbDoseLog[], today: Date) {
     byDay.set(key, list);
   }
 
-  const firstDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+  const firstDay = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - 29
+  );
   const leadingSpacers = (firstDay.getDay() + 6) % 7;
 
   const days: DayAdherence[] = [];
   for (let offset = 29; offset >= 0; offset--) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+    const d = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - offset
+    );
     const key = toDayKey(d);
     const logs = byDay.get(key) ?? [];
     const dosesTotal = logs.length;
@@ -243,7 +288,10 @@ function buildWeeklyTrend(allLogs: DbDoseLog[], today: Date) {
 
     const rate =
       logs.length > 0
-        ? Math.round((logs.filter((l) => l.status === "TAKEN").length / logs.length) * 100)
+        ? Math.round(
+          (logs.filter((l) => l.status === "TAKEN").length / logs.length) *
+          100
+        )
         : 0;
 
     const index = 6 - w;
@@ -256,6 +304,10 @@ function buildWeeklyTrend(allLogs: DbDoseLog[], today: Date) {
       rate,
       val: `${rate}%`,
     });
+  }
+
+  if (points.length === 0) {
+    return { points: [], linePath: "", areaPath: "", trendDiff: 0 };
   }
 
   const linePath = points
@@ -272,10 +324,39 @@ export default function AdherencePage() {
   const [today, setToday] = useState<Date | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
-  const [isLoadingRange, setIsLoadingRange] = useState(false);
-  const [selectedDayInfo, setSelectedDayInfo] = useState<DayAdherence | null>(null);
+  const [selectedDayInfo, setSelectedDayInfo] = useState<DayAdherence | null>(
+    null
+  );
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
-  const [toastInfo, setToastInfo] = useState<{ title: string; subtitle: string; icon?: string } | null>(null);
+  const [toastInfo, setToastInfo] = useState<{
+    title: string;
+    subtitle: string;
+    icon?: string;
+  } | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+
+  const triggerToast = useCallback(
+    (info: { title: string; subtitle: string; icon?: string }) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setToastInfo(info);
+      toastTimerRef.current = window.setTimeout(() => {
+        setToastInfo(null);
+        toastTimerRef.current = null;
+      }, 3500);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -288,6 +369,11 @@ export default function AdherencePage() {
       .catch(() => {
         if (!active) return;
         setToday(new Date());
+        triggerToast({
+          title: "Could not load adherence telemetry",
+          subtitle: "Showing available local state",
+          icon: "error",
+        });
       })
       .finally(() => {
         if (active) setIsInitialLoading(false);
@@ -295,7 +381,7 @@ export default function AdherencePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [triggerToast]);
 
   const allLogs = useMemo(
     () => medications.flatMap((m) => m.doseLogs),
@@ -368,15 +454,23 @@ export default function AdherencePage() {
         body: "Log your scheduled morning, afternoon, and evening doses to unlock time-of-day stability telemetry.",
       };
     }
-    const morningLogs = allLogs.filter((l) => new Date(l.scheduledAt).getHours() < 12);
-    const laterLogs = allLogs.filter((l) => new Date(l.scheduledAt).getHours() >= 12);
+    const morningLogs = allLogs.filter(
+      (l) => new Date(l.scheduledAt).getHours() < 12
+    );
+    const laterLogs = allLogs.filter(
+      (l) => new Date(l.scheduledAt).getHours() >= 12
+    );
     const morningPct =
       morningLogs.length > 0
-        ? (morningLogs.filter((l) => l.status === "TAKEN").length / morningLogs.length) * 100
+        ? (morningLogs.filter((l) => l.status === "TAKEN").length /
+          morningLogs.length) *
+        100
         : null;
     const laterPct =
       laterLogs.length > 0
-        ? (laterLogs.filter((l) => l.status === "TAKEN").length / laterLogs.length) * 100
+        ? (laterLogs.filter((l) => l.status === "TAKEN").length /
+          laterLogs.length) *
+        100
         : null;
 
     return {
@@ -384,8 +478,14 @@ export default function AdherencePage() {
         morningPct !== null && morningPct >= 90
           ? "Morning Regimen Stability is Strong"
           : "Adherence Telemetry Summary",
-      body: `Overall ${timeRange.toUpperCase()} completion is ${activeStats.rate} across ${activeStats.total} logged doses.${morningPct !== null ? ` Morning adherence: ${morningPct.toFixed(1)}%.` : ""
-        }${laterPct !== null ? ` Afternoon/evening adherence: ${laterPct.toFixed(1)}%.` : ""}`,
+      body: `Overall ${timeRange.toUpperCase()} completion is ${activeStats.rate
+        } across ${activeStats.total} logged doses.${morningPct !== null
+          ? ` Morning adherence: ${morningPct.toFixed(1)}%.`
+          : ""
+        }${laterPct !== null
+          ? ` Afternoon/evening adherence: ${laterPct.toFixed(1)}%.`
+          : ""
+        }`,
     };
   }, [allLogs, today, timeRange, activeStats.rate, activeStats.total]);
 
@@ -393,15 +493,11 @@ export default function AdherencePage() {
     if (next === timeRange) return;
     setTimeRange(next);
     setSelectedDayInfo(null);
-    setIsLoadingRange(true);
-    setTimeout(() => setIsLoadingRange(false), 260);
   };
 
   const handleExportPDF = () => {
     setIsSummaryOpen(true);
   };
-
-  const showSkeleton = isInitialLoading || isLoadingRange;
 
   return (
     <AppShell
@@ -435,7 +531,8 @@ export default function AdherencePage() {
               Adherence Report
             </h1>
             <p className="text-sm text-on-surface-variant mt-1">
-              Therapeutic compliance analysis and multi-week consistency tracking.
+              Therapeutic compliance analysis and multi-week consistency
+              tracking.
             </p>
           </div>
 
@@ -456,16 +553,24 @@ export default function AdherencePage() {
               onClick={handleExportPDF}
               className="px-4 py-2.5 rounded-full bg-surface-container hover:bg-primary hover:text-on-primary text-on-surface text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
-              <span className="material-symbols-outlined text-base">download</span>
+              <span className="material-symbols-outlined text-base">
+                download
+              </span>
               <span className="hidden sm:inline">Export Clinical PDF</span>
             </ActionButton>
           </div>
         </div>
 
-        {showSkeleton ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8 animate-enter" aria-busy="true">
+        {isInitialLoading ? (
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8 animate-enter"
+            aria-busy="true"
+          >
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40 space-y-3">
+              <div
+                key={i}
+                className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40 space-y-3"
+              >
                 <SkeletonBlock className="h-3.5 w-24 rounded-md" />
                 <SkeletonBlock className="h-8 w-28 rounded-lg" />
                 <SkeletonBlock className="h-3 w-full rounded-md" />
@@ -473,15 +578,26 @@ export default function AdherencePage() {
             ))}
           </div>
         ) : (
-          <div key={timeRange} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8 animate-enter">
+          <div
+            key={timeRange}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8 animate-enter"
+          >
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Overall Rate</span>
-                <span className="material-symbols-outlined text-secondary text-xl">analytics</span>
+                <span className="text-xs font-semibold uppercase tracking-wider">
+                  Overall Rate
+                </span>
+                <span className="material-symbols-outlined text-secondary text-xl">
+                  analytics
+                </span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-primary">{activeStats.rate}</span>
-                <span className="text-xs text-secondary font-bold">{activeStats.delta}</span>
+                <span className="text-3xl font-black text-primary">
+                  {activeStats.rate}
+                </span>
+                <span className="text-xs text-secondary font-bold">
+                  {activeStats.delta}
+                </span>
               </div>
               <p className="text-[11px] text-on-surface-variant mt-2">
                 Clinical target is 90%. Computed directly from DoseLog records.
@@ -490,31 +606,46 @@ export default function AdherencePage() {
 
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">On-Time Accuracy</span>
-                <span className="material-symbols-outlined text-secondary text-xl">schedule</span>
+                <span className="text-xs font-semibold uppercase tracking-wider">
+                  On-Time Accuracy
+                </span>
+                <span className="material-symbols-outlined text-secondary text-xl">
+                  schedule
+                </span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-primary">{activeStats.onTime}</span>
-                <span className="text-xs text-on-surface-variant">{activeStats.onTimeSub}</span>
+                <span className="text-3xl font-black text-primary">
+                  {activeStats.onTime}
+                </span>
+                <span className="text-xs text-on-surface-variant">
+                  {activeStats.onTimeSub}
+                </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-surface-container mt-2 overflow-hidden">
-                <div className="h-full rounded-full bg-secondary" style={{ width: activeStats.onTime }} />
+                <div
+                  className="h-full rounded-full bg-secondary"
+                  style={{ width: activeStats.onTime }}
+                />
               </div>
             </div>
 
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Active Streak</span>
+                <span className="text-xs font-semibold uppercase tracking-wider">
+                  Active Streak
+                </span>
                 <span className="material-symbols-outlined text-secondary-fixed text-xl">
                   local_fire_department
                 </span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-black text-primary">
-                  {streaks.activeStreak} Day{streaks.activeStreak === 1 ? "" : "s"}
+                  {streaks.activeStreak} Day
+                  {streaks.activeStreak === 1 ? "" : "s"}
                 </span>
                 <span className="text-xs text-on-surface-variant">
-                  Record: {streaks.recordStreak} Day{streaks.recordStreak === 1 ? "" : "s"}
+                  Record: {streaks.recordStreak} Day
+                  {streaks.recordStreak === 1 ? "" : "s"}
                 </span>
               </div>
               <p className="text-[11px] text-on-surface-variant mt-2">
@@ -524,12 +655,20 @@ export default function AdherencePage() {
 
             <div className="bg-surface-container-lowest rounded-3xl p-6 shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Missed &amp; Skipped</span>
-                <span className="material-symbols-outlined text-error text-xl">event_busy</span>
+                <span className="text-xs font-semibold uppercase tracking-wider">
+                  Missed &amp; Skipped
+                </span>
+                <span className="material-symbols-outlined text-error text-xl">
+                  event_busy
+                </span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-primary">{activeStats.missed}</span>
-                <span className="text-xs text-on-surface-variant">{activeStats.missedSub}</span>
+                <span className="text-3xl font-black text-primary">
+                  {activeStats.missed}
+                </span>
+                <span className="text-xs text-on-surface-variant">
+                  {activeStats.missedSub}
+                </span>
               </div>
               <p className="text-[11px] text-on-surface-variant mt-2">
                 Tracked across your active medications in this timeframe.
@@ -543,7 +682,9 @@ export default function AdherencePage() {
             <div className="p-6 sm:p-8 rounded-3xl bg-surface-container-lowest shadow-sm border border-surface-variant/40">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
-                  <h2 className="text-lg font-bold text-primary">30-Day Adherence Matrix</h2>
+                  <h2 className="text-lg font-bold text-primary">
+                    30-Day Adherence Matrix
+                  </h2>
                   <p className="text-xs text-on-surface-variant">
                     Daily dose completion status for the past 30 days
                   </p>
@@ -552,19 +693,27 @@ export default function AdherencePage() {
                 <div className="flex items-center gap-3 text-xs flex-wrap">
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-secondary" />
-                    <span className="text-on-surface-variant text-[11px]">100%</span>
+                    <span className="text-on-surface-variant text-[11px]">
+                      100%
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-secondary-fixed" />
-                    <span className="text-on-surface-variant text-[11px]">Partial</span>
+                    <span className="text-on-surface-variant text-[11px]">
+                      Partial
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-red-400" />
-                    <span className="text-on-surface-variant text-[11px]">Missed</span>
+                    <span className="text-on-surface-variant text-[11px]">
+                      Missed
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-surface-container-high" />
-                    <span className="text-on-surface-variant text-[11px]">No Logs</span>
+                    <span className="text-on-surface-variant text-[11px]">
+                      No Logs
+                    </span>
                   </div>
                 </div>
               </div>
@@ -589,7 +738,8 @@ export default function AdherencePage() {
                   if (d.status === "complete") {
                     bgColor = "bg-secondary text-white hover:bg-secondary/90";
                   } else if (d.status === "partial") {
-                    bgColor = "bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim";
+                    bgColor =
+                      "bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim";
                   } else if (d.status === "missed") {
                     bgColor = "bg-red-400 text-white hover:bg-red-500";
                   }
@@ -603,7 +753,9 @@ export default function AdherencePage() {
                     >
                       <span>{d.day}</span>
                       <span className="text-[9px] font-normal opacity-80">
-                        {d.dosesTotal > 0 ? `${d.dosesTaken}/${d.dosesTotal}` : "—"}
+                        {d.dosesTotal > 0
+                          ? `${d.dosesTaken}/${d.dosesTotal}`
+                          : "—"}
                       </span>
                     </button>
                   );
@@ -613,7 +765,9 @@ export default function AdherencePage() {
               {selectedDayInfo && (
                 <div className="mt-5 p-4 rounded-2xl bg-surface-container-low border border-surface-variant/40 flex items-center justify-between text-xs animate-enter">
                   <div>
-                    <span className="font-bold text-primary">{selectedDayInfo.date}: </span>
+                    <span className="font-bold text-primary">
+                      {selectedDayInfo.date}:{" "}
+                    </span>
                     <span className="text-on-surface-variant">
                       {selectedDayInfo.dosesTotal > 0
                         ? `${selectedDayInfo.dosesTaken} of ${selectedDayInfo.dosesTotal} doses logged (${selectedDayInfo.rate}%)`
@@ -634,7 +788,9 @@ export default function AdherencePage() {
             <div className="p-6 sm:p-8 rounded-3xl bg-surface-container-lowest shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-lg font-bold text-primary">Compliance Velocity Trend</h3>
+                  <h3 className="text-lg font-bold text-primary">
+                    Compliance Velocity Trend
+                  </h3>
                   <p className="text-xs text-on-surface-variant">
                     Weekly adherence rate vs. clinical efficacy threshold (90%)
                   </p>
@@ -646,20 +802,77 @@ export default function AdherencePage() {
               </div>
 
               <div className="w-full h-48 relative pt-4">
-                <svg className="w-full h-full overflow-visible" viewBox="0 0 500 150">
-                  <line x1="0" y1="30" x2="500" y2="30" stroke="#c0c8c7" strokeWidth="0.5" strokeDasharray="3 3" />
-                  <line x1="0" y1="75" x2="500" y2="75" stroke="#c0c8c7" strokeWidth="0.5" strokeDasharray="3 3" />
-                  <line x1="0" y1="120" x2="500" y2="120" stroke="#c0c8c7" strokeWidth="0.5" strokeDasharray="3 3" />
+                <svg
+                  className="w-full h-full overflow-visible"
+                  viewBox="0 0 500 150"
+                >
+                  <line
+                    x1="0"
+                    y1="30"
+                    x2="500"
+                    y2="30"
+                    stroke="#c0c8c7"
+                    strokeWidth="0.5"
+                    strokeDasharray="3 3"
+                  />
+                  <line
+                    x1="0"
+                    y1="75"
+                    x2="500"
+                    y2="75"
+                    stroke="#c0c8c7"
+                    strokeWidth="0.5"
+                    strokeDasharray="3 3"
+                  />
+                  <line
+                    x1="0"
+                    y1="120"
+                    x2="500"
+                    y2="120"
+                    stroke="#c0c8c7"
+                    strokeWidth="0.5"
+                    strokeDasharray="3 3"
+                  />
 
-                  <line x1="0" y1="40" x2="500" y2="40" stroke="#006c50" strokeWidth="1.5" strokeDasharray="5 5" opacity="0.6" />
-                  <text x="495" y="35" fill="#006c50" fontSize="9" fontWeight="bold" textAnchor="end">
+                  <line
+                    x1="0"
+                    y1="40"
+                    x2="500"
+                    y2="40"
+                    stroke="#006c50"
+                    strokeWidth="1.5"
+                    strokeDasharray="5 5"
+                    opacity="0.6"
+                  />
+                  <text
+                    x="495"
+                    y="35"
+                    fill="#006c50"
+                    fontSize="9"
+                    fontWeight="bold"
+                    textAnchor="end"
+                  >
                     Target 90%
                   </text>
 
                   <defs>
-                    <linearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stopColor="#59fdc6" stopOpacity="0.4" />
-                      <stop offset="100%" stopColor="#59fdc6" stopOpacity="0.0" />
+                    <linearGradient
+                      id="areaGradient"
+                      x1="0%"
+                      y1="0%"
+                      x2="0%"
+                      y2="100%"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor="#59fdc6"
+                        stopOpacity="0.4"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="#59fdc6"
+                        stopOpacity="0.0"
+                      />
                     </linearGradient>
                   </defs>
                   {weeklyTrend.points.length > 0 && (
@@ -675,8 +888,22 @@ export default function AdherencePage() {
                       />
                       {weeklyTrend.points.map((pt, i) => (
                         <g key={i}>
-                          <circle cx={pt.x} cy={pt.y} r="5" fill="#ffffff" stroke="#006c50" strokeWidth="3" />
-                          <text x={pt.x} y={pt.y - 10} fill="#0c3b3a" fontSize="10" fontWeight="bold" textAnchor="middle">
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r="5"
+                            fill="#ffffff"
+                            stroke="#006c50"
+                            strokeWidth="3"
+                          />
+                          <text
+                            x={pt.x}
+                            y={pt.y - 10}
+                            fill="#0c3b3a"
+                            fontSize="10"
+                            fontWeight="bold"
+                            textAnchor="middle"
+                          >
                             {pt.val}
                           </text>
                         </g>
@@ -702,12 +929,16 @@ export default function AdherencePage() {
             <div className="p-6 sm:p-8 rounded-3xl bg-surface-container-lowest shadow-sm border border-surface-variant/40">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-lg font-bold text-primary">Medication Drilldown</h3>
+                  <h3 className="text-lg font-bold text-primary">
+                    Medication Drilldown
+                  </h3>
                   <p className="text-xs text-on-surface-variant">
                     {timeRange.toUpperCase()} compliance per prescription
                   </p>
                 </div>
-                <span className="material-symbols-outlined text-secondary text-2xl">tune</span>
+                <span className="material-symbols-outlined text-secondary text-2xl">
+                  tune
+                </span>
               </div>
 
               {drilldown.length === 0 ? (
@@ -731,16 +962,27 @@ export default function AdherencePage() {
                     >
                       <div className="flex items-center justify-between mb-2">
                         <div>
-                          <h4 className="font-bold text-xs text-primary">{item.name}</h4>
-                          <p className="text-[11px] text-on-surface-variant">{item.dosage}</p>
+                          <h4 className="font-bold text-xs text-primary">
+                            {item.name}
+                          </h4>
+                          <p className="text-[11px] text-on-surface-variant">
+                            {item.dosage}
+                          </p>
                         </div>
                         <div className="text-right">
-                          <span className="text-sm font-bold text-secondary">{item.rate}%</span>
-                          <p className="text-[10px] text-on-surface-variant">{item.count} doses</p>
+                          <span className="text-sm font-bold text-secondary">
+                            {item.rate}%
+                          </span>
+                          <p className="text-[10px] text-on-surface-variant">
+                            {item.count} doses
+                          </p>
                         </div>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
-                        <div className="h-full rounded-full bg-secondary" style={{ width: `${item.rate}%` }} />
+                        <div
+                          className="h-full rounded-full bg-secondary"
+                          style={{ width: `${item.rate}%` }}
+                        />
                       </div>
                     </div>
                   ))}
@@ -766,7 +1008,9 @@ export default function AdherencePage() {
               </p>
 
               <div className="bg-white/10 rounded-2xl p-3 border border-white/10 text-xs flex items-center justify-between">
-                <span className="text-on-primary font-semibold">Manage Reminder Schedule</span>
+                <span className="text-on-primary font-semibold">
+                  Manage Reminder Schedule
+                </span>
                 <Link
                   href="/schedule"
                   className="px-3 py-1 rounded-full bg-secondary-fixed text-primary font-bold text-[11px] hover:brightness-105 press-scale cursor-pointer"

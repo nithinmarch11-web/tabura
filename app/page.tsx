@@ -203,11 +203,11 @@ export default function DashboardPage() {
 
   return (
     <AppShell title={headerTitle} subtitle="Daily Overview">
-      <div className="flex flex-col gap-6 sm:gap-8 pb-12">
+      <div className="flex flex-col gap-6 sm:gap-8 pb-12 animate-enter">
         {/* Top Greeting & Atmospheric Banner */}
         <div className="relative w-full rounded-3xl overflow-hidden p-6 sm:p-8 lg:p-10 bg-gradient-to-r from-[#0c3533] via-primary-container to-[#062120] text-surface-container-lowest shadow-lg">
-          <div className="absolute -right-16 -top-24 w-96 h-96 rounded-full bg-secondary-fixed opacity-15 blur-3xl pointer-events-none" />
-          <div className="absolute left-1/3 -bottom-20 w-80 h-80 rounded-full bg-tertiary-fixed opacity-10 blur-3xl pointer-events-none" />
+          <div className="absolute -right-16 -top-24 w-96 h-96 rounded-full bg-secondary-fixed opacity-15 blur-3xl pointer-events-none ambient-drift" />
+          <div className="absolute left-1/3 -bottom-20 w-80 h-80 rounded-full bg-tertiary-fixed opacity-10 blur-3xl pointer-events-none ambient-drift" />
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex flex-col gap-2">
@@ -236,14 +236,14 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2.5 flex-wrap">
               <Link
                 href="/history"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs sm:text-sm font-semibold transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs sm:text-sm font-semibold press-scale"
               >
                 <span className="material-symbols-outlined text-[18px]">history</span>
                 <span>Dose History</span>
               </Link>
               <Link
                 href="/medications"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary-fixed hover:bg-secondary-fixed-dim text-primary text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary-fixed hover:bg-secondary-fixed-dim text-primary text-xs sm:text-sm font-bold shadow-md press-scale"
               >
                 <span className="material-symbols-outlined text-[18px]">medication_liquid</span>
                 <span>Cabinet View</span>
@@ -264,7 +264,7 @@ export default function DashboardPage() {
                 <div className="h-11 w-full bg-surface-container rounded-full" />
               </div>
             ) : heroDose ? (
-              <div className="relative overflow-hidden rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-6 sm:p-7 shadow-xs">
+              <div className="relative overflow-hidden rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-6 sm:p-7 shadow-xs hover-lift">
                 <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-surface-container-high">
                   <div className="flex items-center gap-2">
                     <span className="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold">
@@ -351,8 +351,8 @@ export default function DashboardPage() {
                     loadingLabel="Logging dose..."
                     disabled={heroDose.status === "TAKEN" || actionBusyKey !== null}
                     className={`flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full font-bold text-sm shadow-xs cursor-pointer ${heroDose.status === "TAKEN"
-                        ? "bg-surface-container text-secondary cursor-default"
-                        : "bg-secondary text-on-secondary hover:bg-secondary/90"
+                      ? "bg-surface-container text-secondary cursor-default"
+                      : "bg-secondary text-on-secondary hover:bg-secondary/90"
                       }`}
                   >
                     <span className="material-symbols-outlined text-[18px]">
@@ -390,14 +390,14 @@ export default function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-8 shadow-xs text-center">
+              <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-8 shadow-xs text-center hover-lift">
                 <h2 className="text-xl font-bold text-primary mb-1">No Medications Scheduled</h2>
                 <p className="text-xs text-on-surface-variant mb-4">
                   Add your prescriptions in Cabinet View to generate your daily dose schedule.
                 </p>
                 <Link
                   href="/medications"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-secondary text-on-secondary text-xs font-bold shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-secondary text-on-secondary text-xs font-bold shadow-xs press-scale"
                 >
                   <span className="material-symbols-outlined text-base">add_circle</span>
                   <span>Go to My Medications</span>
@@ -408,7 +408,7 @@ export default function DashboardPage() {
             {/* 3 Quick Metric Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Card 1: Today's Progress */}
-              <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs flex flex-col justify-between">
+              <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs flex flex-col justify-between hover-lift">
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
@@ -426,7 +426,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="w-full bg-surface-container-high rounded-full h-2 overflow-hidden mb-2">
                     <div
-                      className="bg-secondary h-full rounded-full transition-all duration-500"
+                      className="bg-secondary h-full rounded-full transition-all duration-500 ease-out"
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
@@ -437,7 +437,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Card 2: Weekly Adherence */}
-              <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs flex flex-col justify-between">
+              <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs flex flex-col justify-between hover-lift">
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
@@ -468,7 +468,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Card 3: Active Medications */}
-              <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs flex flex-col justify-between">
+              <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs flex flex-col justify-between hover-lift">
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
@@ -542,11 +542,11 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={dose.slotKey}
-                        className={`w-full rounded-2xl bg-surface-container-lowest border p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${dose.status === "TAKEN"
-                            ? "border-outline-variant/30 opacity-80"
-                            : isNextDue
-                              ? "border-2 border-secondary/40 ring-1 ring-secondary/20"
-                              : "border-outline-variant/40"
+                        className={`w-full rounded-2xl bg-surface-container-lowest border p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover-lift ${dose.status === "TAKEN"
+                          ? "border-outline-variant/30 opacity-80"
+                          : isNextDue
+                            ? "border-2 border-secondary/40 ring-1 ring-secondary/20"
+                            : "border-outline-variant/40"
                           }`}
                       >
                         <div className="flex items-center gap-3.5">
@@ -626,8 +626,8 @@ export default function DashboardPage() {
                               )
                             }
                             className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-xs press-scale cursor-pointer disabled:opacity-50 ${dose.status === "TAKEN"
-                                ? "bg-secondary-fixed/30 text-on-secondary-container hover:bg-secondary-fixed/50"
-                                : "bg-secondary text-on-secondary hover:bg-secondary/90"
+                              ? "bg-secondary-fixed/30 text-on-secondary-container hover:bg-secondary-fixed/50"
+                              : "bg-secondary text-on-secondary hover:bg-secondary/90"
                               }`}
                           >
                             <span className="material-symbols-outlined text-[16px]">
@@ -651,7 +651,7 @@ export default function DashboardPage() {
           {/* RIGHT UTILITY PANEL */}
           <div className="lg:col-span-4 flex flex-col gap-6">
             {/* 7-Day Interactive Timeline Calendar */}
-            <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs">
+            <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs hover-lift">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-secondary text-[20px]">
@@ -678,8 +678,8 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => setSelectedDate(item.date)}
                       className={`flex flex-col items-center py-2.5 px-1 rounded-2xl press-scale cursor-pointer ${isCurrent
-                          ? "bg-primary-container text-white shadow-md -translate-y-0.5"
-                          : "bg-surface-container-low hover:bg-surface-container text-on-surface"
+                        ? "bg-primary-container text-white shadow-md -translate-y-0.5"
+                        : "bg-surface-container-low hover:bg-surface-container text-on-surface"
                         }`}
                     >
                       <span
@@ -691,10 +691,10 @@ export default function DashboardPage() {
                       <span className="text-sm font-bold my-1">{item.dateNum}</span>
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${isCurrent
-                            ? "bg-secondary-fixed shadow-[0_0_8px_rgba(89,253,198,0.9)]"
-                            : complete
-                              ? "bg-secondary"
-                              : "bg-outline-variant"
+                          ? "bg-secondary-fixed shadow-[0_0_8px_rgba(89,253,198,0.9)]"
+                          : complete
+                            ? "bg-secondary"
+                            : "bg-outline-variant"
                           }`}
                       />
                     </button>
@@ -716,8 +716,9 @@ export default function DashboardPage() {
             </div>
 
             {/* Tabura AI Assistant Widget */}
-            <div className="rounded-3xl bg-gradient-to-b from-primary-container to-[#041e1d] text-surface-container-lowest p-5 shadow-md relative overflow-hidden">
-              <div className="flex items-center justify-between mb-3">
+            <div className="rounded-3xl bg-gradient-to-b from-primary-container to-[#041e1d] text-surface-container-lowest p-5 shadow-md relative overflow-hidden hover-lift">
+              <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-secondary-fixed/15 blur-2xl pointer-events-none ambient-drift" />
+              <div className="relative z-10 flex items-center justify-between mb-3">
                 <span className="px-2.5 py-1 rounded-full bg-white/10 text-secondary-fixed text-xs font-semibold flex items-center gap-1">
                   <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
                   Tabura AI Helper
@@ -725,8 +726,8 @@ export default function DashboardPage() {
                 <span className="w-2.5 h-2.5 rounded-full bg-secondary-fixed animate-pulse" />
               </div>
 
-              <div className="flex flex-col items-center text-center my-3">
-                <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-secondary-fixed via-primary-fixed to-surface-container-lowest shadow-[0_0_20px_rgba(89,253,198,0.4)] flex items-center justify-center mb-2.5">
+              <div className="relative z-10 flex flex-col items-center text-center my-3">
+                <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-secondary-fixed via-primary-fixed to-surface-container-lowest shadow-[0_0_20px_rgba(89,253,198,0.4)] flex items-center justify-center mb-2.5 ambient-drift">
                   <div className="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-white">
                     <span className="material-symbols-outlined text-[18px]">psychology</span>
                   </div>
@@ -740,18 +741,18 @@ export default function DashboardPage() {
               </div>
 
               {isAskingAi ? (
-                <div className="p-3 rounded-xl bg-white/10 border border-white/10 space-y-2 mb-3 animate-enter" aria-busy="true">
+                <div className="relative z-10 p-3 rounded-xl bg-white/10 border border-white/10 space-y-2 mb-3 animate-enter" aria-busy="true">
                   <div className="skeleton-box-dark h-3 w-3/4 rounded-md" />
                   <div className="skeleton-box-dark h-3 w-1/2 rounded-md" />
                 </div>
               ) : aiResponse ? (
-                <div className="p-3 rounded-xl bg-white/10 border border-white/10 text-xs text-white leading-relaxed mb-3 animate-enter">
+                <div className="relative z-10 p-3 rounded-xl bg-white/10 border border-white/10 text-xs text-white leading-relaxed mb-3 animate-enter">
                   {aiResponse}
                 </div>
               ) : null}
 
               {/* Suggestion buttons */}
-              <div className="flex flex-col gap-2">
+              <div className="relative z-10 flex flex-col gap-2">
                 <button
                   type="button"
                   disabled={isAskingAi}
@@ -775,7 +776,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Input */}
-              <div className="mt-3.5 flex items-center gap-2">
+              <div className="relative z-10 mt-3.5 flex items-center gap-2">
                 <input
                   type="text"
                   value={aiQuestion}
@@ -801,7 +802,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Medication Inventory & Refill Alerts */}
-            <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs">
+            <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/40 p-5 shadow-xs hover-lift">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-secondary text-[20px]">
@@ -811,8 +812,8 @@ export default function DashboardPage() {
                 </div>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${lowStockMeds.length > 0
-                      ? "bg-error-container text-on-error-container"
-                      : "bg-secondary-fixed/20 text-secondary"
+                    ? "bg-error-container text-on-error-container"
+                    : "bg-secondary-fixed/20 text-secondary"
                     }`}
                 >
                   {lowStockMeds.length} Low
@@ -833,9 +834,9 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={med.id}
-                        className={`p-3 rounded-xl flex flex-col gap-2 ${isLow
-                            ? "bg-error-container/15 border border-error/20"
-                            : "bg-surface-container-low"
+                        className={`p-3 rounded-xl flex flex-col gap-2 transition-colors ${isLow
+                          ? "bg-error-container/15 border border-error/20"
+                          : "bg-surface-container-low"
                           }`}
                       >
                         <div className="flex items-center justify-between">
@@ -860,7 +861,7 @@ export default function DashboardPage() {
                             }`}
                         >
                           <div
-                            className={`h-full rounded-full ${isLow ? "bg-error" : "bg-secondary"}`}
+                            className={`h-full rounded-full transition-all duration-500 ease-out ${isLow ? "bg-error" : "bg-secondary"}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -870,9 +871,9 @@ export default function DashboardPage() {
                           </span>
                           <Link
                             href={isLow ? "/refills" : "/medications"}
-                            className={`px-3 py-1 rounded-full text-xs font-bold transition-opacity ${isLow
-                                ? "bg-error text-on-error hover:opacity-90"
-                                : "text-secondary font-medium hover:underline"
+                            className={`px-3 py-1 rounded-full text-xs font-bold press-scale ${isLow
+                              ? "bg-error text-on-error hover:opacity-90"
+                              : "text-secondary font-medium hover:underline"
                               }`}
                           >
                             {isLow ? "Request Refill" : "View Details"}

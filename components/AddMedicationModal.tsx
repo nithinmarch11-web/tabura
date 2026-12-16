@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { addMedication } from "@/app/actions/medications";
@@ -67,8 +67,12 @@ const INITIAL_FORM = {
 
 function getDailyMultiplier(frequency: string): number {
   const lower = frequency.toLowerCase();
-  if (lower.includes("3x") || lower.includes("three")) return 3;
-  if (lower.includes("twice") || lower.includes("2x")) return 2;
+  if (lower.includes("3x") || lower.includes("three") || lower.includes("tds")) {
+    return 3;
+  }
+  if (lower.includes("twice") || lower.includes("2x") || lower.includes("bd")) {
+    return 2;
+  }
   return 1;
 }
 
@@ -212,7 +216,11 @@ function mapInstructionToSelect(inst: string): string {
   if (lower.includes("empty")) {
     return "Empty Stomach";
   }
-  if (lower.includes("bed") || lower.includes("sleep") || lower.includes("night")) {
+  if (
+    lower.includes("bed") ||
+    lower.includes("sleep") ||
+    lower.includes("night")
+  ) {
     return "Before Bedtime";
   }
   return "After Food";
@@ -236,7 +244,9 @@ export default function AddMedicationModal({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [suggestions, setSuggestions] = useState<MedicationPreset[]>([]);
   const [isSearchingCatalog, setIsSearchingCatalog] = useState(false);
-  const [matchedPresetName, setMatchedPresetName] = useState<string | null>(null);
+  const [matchedPresetName, setMatchedPresetName] = useState<string | null>(
+    null
+  );
   const [manuallyEditedFields, setManuallyEditedFields] = useState<
     Partial<
       Record<
@@ -250,8 +260,15 @@ export default function AddMedicationModal({
     useState<InteractionCheckResult | null>(null);
   const [isCheckingInteraction, setIsCheckingInteraction] = useState(false);
 
+  const blurTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     setMounted(true);
+    return () => {
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -429,7 +446,10 @@ export default function AddMedicationModal({
 
   const hasDoubt = (field: string) => doubtFields.includes(field);
 
-  const handleDurationChange = (nextPreset: string, nextCustomDays = formData.customDays) => {
+  const handleDurationChange = (
+    nextPreset: string,
+    nextCustomDays = formData.customDays
+  ) => {
     const days = resolveDurationDays(nextPreset, nextCustomDays);
     setFormData((prev) => {
       const nextPills =
@@ -446,6 +466,10 @@ export default function AddMedicationModal({
   };
 
   const applyPreset = (preset: MedicationPreset, overrideName = true) => {
+    if (blurTimerRef.current !== null) {
+      window.clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
     setFormData((prev) => {
       const days = resolveDurationDays(prev.durationPreset, prev.customDays);
       const nextFreq = manuallyEditedFields.frequency
@@ -477,6 +501,10 @@ export default function AddMedicationModal({
   };
 
   const applyCustomDefault = () => {
+    if (blurTimerRef.current !== null) {
+      window.clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
     const cleanName = formData.name.trim();
     if (!cleanName) return;
     setFormData((prev) => ({
@@ -738,11 +766,16 @@ export default function AddMedicationModal({
                 onFocus={() =>
                   formData.name.trim().length >= 2 && setShowSuggestions(true)
                 }
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
+                onBlur={() => {
+                  blurTimerRef.current = window.setTimeout(() => {
+                    setShowSuggestions(false);
+                    blurTimerRef.current = null;
+                  }, 180);
+                }}
                 onChange={(e) => handleNameChange(e.target.value)}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("name")
-                    ? "border-amber-400 bg-amber-50/40"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400 bg-amber-50/40"
+                  : "border-outline-variant/40"
                   }`}
               />
 
@@ -831,8 +864,8 @@ export default function AddMedicationModal({
                   setFormData((prev) => ({ ...prev, dosage: e.target.value }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface transition-shadow duration-150 ${hasDoubt("dosage")
-                    ? "border-amber-400 bg-amber-50/40"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400 bg-amber-50/40"
+                  : "border-outline-variant/40"
                   }`}
               />
             </div>
@@ -898,8 +931,8 @@ export default function AddMedicationModal({
                   });
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("frequency")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               >
                 <option value="Once Daily">Once Daily</option>
@@ -928,14 +961,13 @@ export default function AddMedicationModal({
                   setFormData((prev) => ({ ...prev, time: e.target.value }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("scheduleTimes")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               />
             </div>
           </div>
 
-          {/* Course Duration Selector */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
@@ -943,7 +975,8 @@ export default function AddMedicationModal({
               </label>
               <span className="text-[11px] font-medium text-secondary">
                 {resolvedDuration
-                  ? `${resolvedDuration}-day course (${resolvedDuration * getDailyMultiplier(formData.frequency)} total doses)`
+                  ? `${resolvedDuration}-day course (${resolvedDuration * getDailyMultiplier(formData.frequency)
+                  } total doses)`
                   : "Continuous / Chronic regimen"}
               </span>
             </div>
@@ -956,8 +989,8 @@ export default function AddMedicationModal({
                     type="button"
                     onClick={() => handleDurationChange(opt.value)}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${active
-                        ? "bg-primary text-white shadow-xs"
-                        : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-outline-variant/30"
+                      ? "bg-primary text-white shadow-xs"
+                      : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-outline-variant/30"
                       }`}
                   >
                     {opt.label}
@@ -1010,8 +1043,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("instructions")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               >
                 <option value="Before Meals">Before Meals</option>
@@ -1049,8 +1082,8 @@ export default function AddMedicationModal({
                   }));
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("stockCount")
-                    ? "border-amber-400"
-                    : "border-outline-variant/40"
+                  ? "border-amber-400"
+                  : "border-outline-variant/40"
                   }`}
               />
             </div>
@@ -1074,19 +1107,21 @@ export default function AddMedicationModal({
           {activeGuidance && (
             <div
               className={`px-3.5 py-3 rounded-2xl border text-xs space-y-1.5 ${activeGuidance.hasInteraction
-                  ? "bg-amber-50/80 border-amber-300/80 text-amber-950"
-                  : "bg-surface-container-low border-outline-variant/40 text-on-surface"
+                ? "bg-amber-50/80 border-amber-300/80 text-amber-950"
+                : "bg-surface-container-low border-outline-variant/40 text-on-surface"
                 }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-bold">
                   <span
                     className={`material-symbols-outlined text-[16px] ${activeGuidance.hasInteraction
-                        ? "text-amber-700"
-                        : "text-secondary"
+                      ? "text-amber-700"
+                      : "text-secondary"
                       }`}
                   >
-                    {activeGuidance.hasInteraction ? "health_and_safety" : "spa"}
+                    {activeGuidance.hasInteraction
+                      ? "health_and_safety"
+                      : "spa"}
                   </span>
                   <span>
                     {activeGuidance.hasInteraction

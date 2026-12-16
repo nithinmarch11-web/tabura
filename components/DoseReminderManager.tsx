@@ -21,22 +21,39 @@ export default function DoseReminderManager() {
     const router = useRouter();
     const [activeAlert, setActiveAlert] = useState<DueDoseAlert | null>(null);
     const [busy, setBusy] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
+
     const alertedKeysRef = useRef<Set<string>>(new Set());
+    const dismissedKeysRef = useRef<Set<string>>(new Set());
+    const isMountedRef = useRef(true);
 
     const checkReminders = useCallback(async () => {
+        if (
+            typeof document !== "undefined" &&
+            document.visibilityState === "hidden"
+        ) {
+            return;
+        }
+
         try {
             const res = await fetch("/api/reminders/active", { cache: "no-store" });
-            if (!res.ok) return;
+            if (!res.ok || !isMountedRef.current) return;
+
             const data = await res.json();
             const dueDoses: DueDoseAlert[] = data.dueDoses ?? [];
             const chimeType: string = data.settings?.chimeType ?? "zen";
 
-            if (dueDoses.length === 0) {
+            const visibleDoses = dueDoses.filter(
+                (dose) =>
+                    !dismissedKeysRef.current.has(`${dose.slotKey}-${dose.scheduledAt}`)
+            );
+
+            if (visibleDoses.length === 0) {
                 setActiveAlert(null);
                 return;
             }
 
-            const nextDose = dueDoses[0];
+            const nextDose = visibleDoses[0];
             setActiveAlert(nextDose);
 
             const alertInstanceKey = `${nextDose.slotKey}-${nextDose.scheduledAt}`;
@@ -54,16 +71,22 @@ export default function DoseReminderManager() {
     }, []);
 
     useEffect(() => {
+        isMountedRef.current = true;
         void checkReminders();
         const interval = window.setInterval(() => {
             void checkReminders();
         }, 30000);
-        return () => window.clearInterval(interval);
+
+        return () => {
+            isMountedRef.current = false;
+            window.clearInterval(interval);
+        };
     }, [checkReminders]);
 
     const handleMarkTaken = async () => {
         if (!activeAlert || busy) return;
         setBusy(true);
+        setActionError(null);
         try {
             await logDose({
                 medicationId: activeAlert.medicationId,
@@ -72,16 +95,28 @@ export default function DoseReminderManager() {
                 takenAt: new Date().toISOString(),
                 status: "TAKEN",
             });
+            dismissedKeysRef.current.delete(
+                `${activeAlert.slotKey}-${activeAlert.scheduledAt}`
+            );
             setActiveAlert(null);
             router.refresh();
+        } catch (err) {
+            if (isMountedRef.current) {
+                setActionError(
+                    err instanceof Error ? err.message : "Could not mark dose as taken."
+                );
+            }
         } finally {
-            setBusy(false);
+            if (isMountedRef.current) {
+                setBusy(false);
+            }
         }
     };
 
     const handleSnooze15m = async () => {
         if (!activeAlert || busy) return;
         setBusy(true);
+        setActionError(null);
         try {
             const snoozedAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
             await logDose({
@@ -93,9 +128,26 @@ export default function DoseReminderManager() {
             });
             setActiveAlert(null);
             router.refresh();
+        } catch (err) {
+            if (isMountedRef.current) {
+                setActionError(
+                    err instanceof Error ? err.message : "Could not snooze reminder."
+                );
+            }
         } finally {
-            setBusy(false);
+            if (isMountedRef.current) {
+                setBusy(false);
+            }
         }
+    };
+
+    const handleDismiss = () => {
+        if (!activeAlert) return;
+        dismissedKeysRef.current.add(
+            `${activeAlert.slotKey}-${activeAlert.scheduledAt}`
+        );
+        setActionError(null);
+        setActiveAlert(null);
     };
 
     if (!activeAlert) return null;
@@ -118,13 +170,15 @@ export default function DoseReminderManager() {
                         </span>
                         <h4 className="text-base font-extrabold text-white">
                             {activeAlert.name}{" "}
-                            <span className="text-secondary-fixed font-bold">{activeAlert.dosage}</span>
+                            <span className="text-secondary-fixed font-bold">
+                                {activeAlert.dosage}
+                            </span>
                         </h4>
                     </div>
                 </div>
                 <button
                     type="button"
-                    onClick={() => setActiveAlert(null)}
+                    onClick={handleDismiss}
                     className="text-primary-fixed-dim hover:text-white p-1 cursor-pointer"
                     aria-label="Dismiss alert"
                 >
@@ -132,7 +186,15 @@ export default function DoseReminderManager() {
                 </button>
             </div>
 
-            <p className="text-xs text-primary-fixed-dim mb-4">{activeAlert.instructions}</p>
+            <p className="text-xs text-primary-fixed-dim mb-4">
+                {activeAlert.instructions}
+            </p>
+
+            {actionError && (
+                <p className="text-[11px] text-amber-200 bg-white/10 rounded-xl px-3 py-2 mb-3">
+                    {actionError}
+                </p>
+            )}
 
             <div className="flex items-center gap-2">
                 <button
@@ -141,7 +203,9 @@ export default function DoseReminderManager() {
                     onClick={() => void handleMarkTaken()}
                     className="flex-1 py-2.5 px-4 rounded-full bg-secondary-fixed hover:bg-secondary-fixed-dim text-primary font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
                 >
-                    <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                    <span className="material-symbols-outlined text-[16px]">
+                        check_circle
+                    </span>
                     <span>{busy ? "Logging..." : "Mark Taken"}</span>
                 </button>
                 <button
