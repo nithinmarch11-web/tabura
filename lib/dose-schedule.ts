@@ -15,6 +15,8 @@ export interface DailyDoseSlot {
   stockCount: number;
   lowStockAlert: number;
   isCritical: boolean;
+  durationDays?: number | null;
+  courseDayLabel?: string | null;
   scheduledAt: Date;
   baseScheduledAt: Date;
   takenAt: Date | null;
@@ -29,6 +31,49 @@ export function isSameLocalDay(a: Date, b: Date): boolean {
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
   );
+}
+
+export function getCourseProgress(
+  med: Pick<DbMedication, "createdAt" | "durationDays" | "status" | "endedAt">,
+  targetDate: Date
+) {
+  if (!med.durationDays || med.durationDays <= 0) {
+    return {
+      isShortCourse: false,
+      dayNumber: null,
+      totalDays: null,
+      isWithinCourse: med.status !== "COMPLETED",
+      label: null,
+    };
+  }
+
+  const start = new Date(med.createdAt);
+  const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const targetDay = new Date(
+    targetDate.getFullYear(),
+    targetDate.getMonth(),
+    targetDate.getDate()
+  );
+
+  const diffDays = Math.floor(
+    (targetDay.getTime() - startDay.getTime()) / (24 * 60 * 60 * 1000)
+  );
+  const dayNumber = diffDays + 1;
+  const isWithinCourse =
+    med.status !== "COMPLETED" && dayNumber >= 1 && dayNumber <= med.durationDays;
+
+  return {
+    isShortCourse: true,
+    dayNumber,
+    totalDays: med.durationDays,
+    isWithinCourse,
+    label:
+      dayNumber > med.durationDays
+        ? `${med.durationDays}-day course ended`
+        : dayNumber >= 1
+          ? `Day ${dayNumber} of ${med.durationDays}`
+          : `${med.durationDays}-day course`,
+  };
 }
 
 export function parseScheduleTimes(raw: string): string[] {
@@ -93,7 +138,6 @@ export function buildDailyDoseSlots(
   const slots: DailyDoseSlot[] = [];
 
   for (const med of medications) {
-    const times = parseScheduleTimes(med.scheduleTimes);
     const sameDayLogs = med.doseLogs
       .filter((log) => isSameLocalDay(new Date(log.scheduledAt), targetDate))
       .sort(
@@ -101,6 +145,14 @@ export function buildDailyDoseSlots(
           new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
       );
 
+    const course = getCourseProgress(med, targetDate);
+
+    // If a short course has ended or was archived, only keep days with existing logs
+    if (!course.isWithinCourse && sameDayLogs.length === 0) {
+      continue;
+    }
+
+    const times = parseScheduleTimes(med.scheduleTimes);
     const usedLogIds = new Set<string>();
 
     const baseSlots = times.map((timeStr, idx) => {
@@ -162,6 +214,8 @@ export function buildDailyDoseSlots(
         stockCount: med.stockCount,
         lowStockAlert: med.lowStockAlert,
         isCritical: med.isCritical,
+        durationDays: med.durationDays,
+        courseDayLabel: course.label,
         scheduledAt: effectiveScheduledAt,
         baseScheduledAt: baseDate,
         takenAt: log?.takenAt ? new Date(log.takenAt) : null,
@@ -181,7 +235,7 @@ export function getSnoozedDate(slot: DailyDoseSlot, minutes = 15): Date {
 }
 
 export function getWeekDays(referenceDate: Date) {
-  const dayOfWeek = referenceDate.getDay(); // 0 = Sun, 1 = Mon...
+  const dayOfWeek = referenceDate.getDay();
   const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
   const monday = new Date(
     referenceDate.getFullYear(),

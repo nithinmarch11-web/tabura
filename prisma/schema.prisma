@@ -44,6 +44,7 @@ model Medication {
   condition     String?
   outcomeNotes  String?
   endedAt       DateTime?
+  durationDays  Int?
   createdAt     DateTime        @default(now())
   doseLogs      DoseLog[]
   refills       RefillRequest[]

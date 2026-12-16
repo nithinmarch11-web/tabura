@@ -16,6 +16,7 @@ export interface AddMedicationInput {
   lowStockAlert?: number;
   isCritical?: boolean;
   condition?: string | null;
+  durationDays?: number | null;
 }
 
 export interface ArchiveCourseInput {
@@ -83,6 +84,13 @@ function normalizeScheduleTimes(raw: string | string[]): string {
   return JSON.stringify(parts);
 }
 
+function parseOptionalPositiveInt(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.floor(num);
+}
+
 function parseAddMedicationInput(input: AddMedicationInput | FormData): AddMedicationInput {
   if (!(input instanceof FormData)) {
     return input;
@@ -108,6 +116,7 @@ function parseAddMedicationInput(input: AddMedicationInput | FormData): AddMedic
     lowStockAlert: alertRaw !== null && alertRaw !== "" ? Number(alertRaw) : undefined,
     isCritical: criticalRaw === "true" || criticalRaw === "on",
     condition: input.get("condition") ? String(input.get("condition")) : null,
+    durationDays: parseOptionalPositiveInt(input.get("durationDays")),
   };
 }
 
@@ -169,6 +178,7 @@ export async function addMedication(input: AddMedicationInput | FormData) {
       isCritical: Boolean(data.isCritical),
       status: "ACTIVE",
       condition: data.condition?.trim() || null,
+      durationDays: parseOptionalPositiveInt(data.durationDays),
     },
   });
 

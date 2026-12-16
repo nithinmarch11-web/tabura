@@ -30,6 +30,7 @@ interface AddMedicationModalProps {
     category: string;
     totalPills: number;
     remainingPills: number;
+    durationDays?: number | null;
     status: string;
   }) => void;
 }
@@ -41,6 +42,15 @@ interface InteractionCheckResult {
   foodTimingTip: string;
 }
 
+const DURATION_OPTIONS = [
+  { label: "Ongoing", value: "ongoing" },
+  { label: "5 Days", value: "5" },
+  { label: "7 Days (1 Wk)", value: "7" },
+  { label: "14 Days (2 Wk)", value: "14" },
+  { label: "30 Days (1 Mo)", value: "30" },
+  { label: "Custom", value: "custom" },
+] as const;
+
 const INITIAL_FORM = {
   name: "",
   dosage: "",
@@ -50,8 +60,23 @@ const INITIAL_FORM = {
   instruction: "After Food",
   prescriber: "",
   category: "General",
+  durationPreset: "ongoing",
+  customDays: "10",
   totalPills: 15,
 };
+
+function getDailyMultiplier(frequency: string): number {
+  const lower = frequency.toLowerCase();
+  if (lower.includes("3x") || lower.includes("three")) return 3;
+  if (lower.includes("twice") || lower.includes("2x")) return 2;
+  return 1;
+}
+
+function resolveDurationDays(preset: string, customDays: string): number | null {
+  if (preset === "ongoing") return null;
+  const parsed = parseInt(preset === "custom" ? customDays : preset, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
 
 function getInstantFoodAndInteractionTip(
   medicationName: string,
@@ -254,6 +279,8 @@ export default function AddMedicationModal({
         instruction: mappedInst,
         prescriber: "",
         category: "General",
+        durationPreset: "ongoing",
+        customDays: "10",
         totalPills: Math.max(1, Number(initialDraft.stockCount) || 15),
       });
 
@@ -345,7 +372,6 @@ export default function AddMedicationModal({
     };
   }, [formData.name]);
 
-  // Enrich with server cabinet interaction check when available
   useEffect(() => {
     if (!isOpen) return;
     const medName = formData.name.trim();
@@ -403,21 +429,45 @@ export default function AddMedicationModal({
 
   const hasDoubt = (field: string) => doubtFields.includes(field);
 
+  const handleDurationChange = (nextPreset: string, nextCustomDays = formData.customDays) => {
+    const days = resolveDurationDays(nextPreset, nextCustomDays);
+    setFormData((prev) => {
+      const nextPills =
+        !manuallyEditedFields.totalPills && days
+          ? Math.min(360, Math.max(1, days * getDailyMultiplier(prev.frequency)))
+          : prev.totalPills;
+      return {
+        ...prev,
+        durationPreset: nextPreset,
+        customDays: nextCustomDays,
+        totalPills: nextPills,
+      };
+    });
+  };
+
   const applyPreset = (preset: MedicationPreset, overrideName = true) => {
-    setFormData((prev) => ({
-      ...prev,
-      name: overrideName ? preset.name : prev.name,
-      dosage: manuallyEditedFields.dosage ? prev.dosage : preset.dosage,
-      type: manuallyEditedFields.type ? prev.type : preset.type,
-      frequency: manuallyEditedFields.frequency ? prev.frequency : preset.frequency,
-      time: manuallyEditedFields.time ? prev.time : preset.defaultTime,
-      instruction: manuallyEditedFields.instruction
-        ? prev.instruction
-        : preset.instruction,
-      totalPills: manuallyEditedFields.totalPills
-        ? prev.totalPills
-        : preset.totalPills,
-    }));
+    setFormData((prev) => {
+      const days = resolveDurationDays(prev.durationPreset, prev.customDays);
+      const nextFreq = manuallyEditedFields.frequency
+        ? prev.frequency
+        : preset.frequency;
+      const autoPills = days
+        ? Math.min(360, Math.max(1, days * getDailyMultiplier(nextFreq)))
+        : preset.totalPills;
+
+      return {
+        ...prev,
+        name: overrideName ? preset.name : prev.name,
+        dosage: manuallyEditedFields.dosage ? prev.dosage : preset.dosage,
+        type: manuallyEditedFields.type ? prev.type : preset.type,
+        frequency: nextFreq,
+        time: manuallyEditedFields.time ? prev.time : preset.defaultTime,
+        instruction: manuallyEditedFields.instruction
+          ? prev.instruction
+          : preset.instruction,
+        totalPills: manuallyEditedFields.totalPills ? prev.totalPills : autoPills,
+      };
+    });
     setDoubtFields([]);
     setDoubtNote(null);
     setMatchedPresetName(`${preset.name} (${preset.dosage})`);
@@ -462,22 +512,30 @@ export default function AddMedicationModal({
     );
 
     if (exactMatch) {
-      setFormData((prev) => ({
-        ...prev,
-        name: value,
-        dosage: manuallyEditedFields.dosage ? prev.dosage : exactMatch.dosage,
-        type: manuallyEditedFields.type ? prev.type : exactMatch.type,
-        frequency: manuallyEditedFields.frequency
+      setFormData((prev) => {
+        const days = resolveDurationDays(prev.durationPreset, prev.customDays);
+        const nextFreq = manuallyEditedFields.frequency
           ? prev.frequency
-          : exactMatch.frequency,
-        time: manuallyEditedFields.time ? prev.time : exactMatch.defaultTime,
-        instruction: manuallyEditedFields.instruction
-          ? prev.instruction
-          : exactMatch.instruction,
-        totalPills: manuallyEditedFields.totalPills
-          ? prev.totalPills
-          : exactMatch.totalPills,
-      }));
+          : exactMatch.frequency;
+        const autoPills = days
+          ? Math.min(360, Math.max(1, days * getDailyMultiplier(nextFreq)))
+          : exactMatch.totalPills;
+
+        return {
+          ...prev,
+          name: value,
+          dosage: manuallyEditedFields.dosage ? prev.dosage : exactMatch.dosage,
+          type: manuallyEditedFields.type ? prev.type : exactMatch.type,
+          frequency: nextFreq,
+          time: manuallyEditedFields.time ? prev.time : exactMatch.defaultTime,
+          instruction: manuallyEditedFields.instruction
+            ? prev.instruction
+            : exactMatch.instruction,
+          totalPills: manuallyEditedFields.totalPills
+            ? prev.totalPills
+            : autoPills,
+        };
+      });
       setMatchedPresetName(`${exactMatch.name} (${exactMatch.dosage})`);
     } else if (matchedPresetName) {
       setMatchedPresetName(null);
@@ -509,6 +567,11 @@ export default function AddMedicationModal({
     setError(null);
 
     try {
+      const durationDays = resolveDurationDays(
+        formData.durationPreset,
+        formData.customDays
+      );
+
       const extraNote =
         initialDraft?.instructions &&
           !initialDraft.instructions
@@ -528,6 +591,7 @@ export default function AddMedicationModal({
         scheduleTimes: formData.time ? [formData.time] : [],
         instructions,
         stockCount: formData.totalPills,
+        durationDays,
       });
 
       onAdd?.({
@@ -542,6 +606,7 @@ export default function AddMedicationModal({
         category: formData.category,
         totalPills: created.stockCount,
         remainingPills: created.stockCount,
+        durationDays,
         status: "active",
       });
 
@@ -556,6 +621,11 @@ export default function AddMedicationModal({
       setIsSubmitting(false);
     }
   };
+
+  const resolvedDuration = resolveDurationDays(
+    formData.durationPreset,
+    formData.customDays
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -803,14 +873,29 @@ export default function AddMedicationModal({
                 value={formData.frequency}
                 onChange={(e) => {
                   clearDoubt("frequency");
+                  const nextFreq = e.target.value;
                   setManuallyEditedFields((prev) => ({
                     ...prev,
                     frequency: true,
                   }));
-                  setFormData((prev) => ({
-                    ...prev,
-                    frequency: e.target.value,
-                  }));
+                  setFormData((prev) => {
+                    const days = resolveDurationDays(
+                      prev.durationPreset,
+                      prev.customDays
+                    );
+                    const nextPills =
+                      !manuallyEditedFields.totalPills && days
+                        ? Math.min(
+                          360,
+                          Math.max(1, days * getDailyMultiplier(nextFreq))
+                        )
+                        : prev.totalPills;
+                    return {
+                      ...prev,
+                      frequency: nextFreq,
+                      totalPills: nextPills,
+                    };
+                  });
                 }}
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border focus:outline-none focus:ring-2 focus:ring-secondary/40 text-on-surface ${hasDoubt("frequency")
                     ? "border-amber-400"
@@ -848,6 +933,55 @@ export default function AddMedicationModal({
                   }`}
               />
             </div>
+          </div>
+
+          {/* Course Duration Selector */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+                Course Duration
+              </label>
+              <span className="text-[11px] font-medium text-secondary">
+                {resolvedDuration
+                  ? `${resolvedDuration}-day course (${resolvedDuration * getDailyMultiplier(formData.frequency)} total doses)`
+                  : "Continuous / Chronic regimen"}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {DURATION_OPTIONS.map((opt) => {
+                const active = formData.durationPreset === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handleDurationChange(opt.value)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${active
+                        ? "bg-primary text-white shadow-xs"
+                        : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-outline-variant/30"
+                      }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {formData.durationPreset === "custom" && (
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={formData.customDays}
+                  onChange={(e) =>
+                    handleDurationChange("custom", e.target.value)
+                  }
+                  className="w-24 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+                />
+                <span className="text-xs text-on-surface-variant">
+                  days prescribed
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

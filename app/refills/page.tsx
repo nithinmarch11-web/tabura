@@ -34,7 +34,14 @@ function getStepProgress(status: string): number {
   return 0;
 }
 
-function getDaysRunwayLabel(stockCount: number, frequency: string): string {
+function getDaysRunwayLabel(
+  stockCount: number,
+  frequency: string,
+  durationDays?: number | null
+): string {
+  if (durationDays && durationDays > 0) {
+    return `${durationDays}-day course`;
+  }
   const lower = frequency.toLowerCase();
   if (lower.includes("prn") || lower.includes("as needed")) return "PRN supply";
   const daily =
@@ -134,9 +141,15 @@ export default function RefillsPage() {
     }, 550);
   };
 
-  const urgentMeds = medications.filter((m) => m.stockCount <= m.lowStockAlert);
+  // Only flag chronic/ongoing prescriptions as urgent low-stock depletions
+  const urgentMeds = medications.filter(
+    (m) => !m.durationDays && m.stockCount <= m.lowStockAlert
+  );
   const approachingMeds = medications.filter(
-    (m) => m.stockCount > m.lowStockAlert && m.stockCount <= m.lowStockAlert + 10
+    (m) =>
+      !m.durationDays &&
+      m.stockCount > m.lowStockAlert &&
+      m.stockCount <= m.lowStockAlert + 10
   );
   const activePendingRefills = refillRequests.filter((r) =>
     ACTIVE_REFILL_STATUSES.has(r.status)
@@ -145,14 +158,19 @@ export default function RefillsPage() {
 
   const handleCopyReorderList = async () => {
     const itemsToOrder =
-      urgentMeds.length > 0 ? urgentMeds : medications.slice(0, 5);
-    if (itemsToOrder.length === 0) return;
+      urgentMeds.length > 0
+        ? urgentMeds
+        : medications.filter((m) => !m.durationDays).slice(0, 5);
+    if (itemsToOrder.length === 0) {
+      showToast("All active scripts are short-course treatments — no chronic reorders needed");
+      return;
+    }
 
     const lines = [
       `Tabura Pharmacy Reorder List (${new Date().toLocaleDateString()}):`,
       ...itemsToOrder.map(
         (m, idx) =>
-          `${idx + 1}. ${m.name} (${m.dosage}) — ${m.stockCount} units left (${getDaysRunwayLabel(m.stockCount, m.frequency)}) • Order 30 units`
+          `${idx + 1}. ${m.name} (${m.dosage}) — ${m.stockCount} units left (${getDaysRunwayLabel(m.stockCount, m.frequency, m.durationDays)}) • Order 30 units`
       ),
     ];
     try {
@@ -223,8 +241,8 @@ export default function RefillsPage() {
               </p>
               <p className="text-xs text-red-800/80 mt-1">
                 {topUrgent
-                  ? `${topUrgent.name} has ${topUrgent.stockCount} units remaining (${getDaysRunwayLabel(topUrgent.stockCount, topUrgent.frequency)}).`
-                  : "No urgent stock depletions detected."}
+                  ? `${topUrgent.name} has ${topUrgent.stockCount} units remaining (${getDaysRunwayLabel(topUrgent.stockCount, topUrgent.frequency, topUrgent.durationDays)}).`
+                  : "No urgent chronic stock depletions detected."}
               </p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-red-500/20 text-red-900 flex items-center justify-center flex-shrink-0">
@@ -304,10 +322,15 @@ export default function RefillsPage() {
             ) : (
               medications.map((med) => {
                 const activeRefill = med.refills.find((r) => ACTIVE_REFILL_STATUSES.has(r.status));
-                const isLow = med.stockCount <= med.lowStockAlert;
+                const isShortCourse = Boolean(med.durationDays && med.durationDays > 0);
+                const isLow = !isShortCourse && med.stockCount <= med.lowStockAlert;
                 const totalUnits = Math.max(med.stockCount, 30);
                 const pct = Math.min(100, Math.round((med.stockCount / totalUnits) * 100));
-                const runwayLabel = getDaysRunwayLabel(med.stockCount, med.frequency);
+                const runwayLabel = getDaysRunwayLabel(
+                  med.stockCount,
+                  med.frequency,
+                  med.durationDays
+                );
 
                 if (activeRefill) {
                   const step = getStepProgress(activeRefill.status);
@@ -509,7 +532,12 @@ export default function RefillsPage() {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="text-lg font-bold text-primary">{med.name}</h3>
-                            <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px] font-semibold uppercase">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${isShortCourse
+                                  ? "bg-secondary-fixed/25 text-primary font-bold"
+                                  : "bg-surface-container text-on-surface-variant"
+                                }`}
+                            >
                               {runwayLabel}
                             </span>
                           </div>
@@ -517,13 +545,17 @@ export default function RefillsPage() {
                             {med.dosage} • {med.frequency} • {med.stockCount} / {totalUnits} units remaining
                           </p>
                           <p className="text-xs text-secondary font-medium mt-1">
-                            Low-stock alert threshold: {med.lowStockAlert} units
+                            {isShortCourse
+                              ? "Finite prescription course — auto-refill alerts suppressed"
+                              : `Low-stock alert threshold: ${med.lowStockAlert} units`}
                           </p>
                         </div>
                       </div>
 
                       <div className="sm:text-right flex flex-col items-start sm:items-end gap-2">
-                        <span className="text-xs font-bold text-secondary">Supply Steady</span>
+                        <span className="text-xs font-bold text-secondary">
+                          {isShortCourse ? "Short Course" : "Supply Steady"}
+                        </span>
                         <ActionButton
                           type="button"
                           isLoading={requestingId === med.id}
