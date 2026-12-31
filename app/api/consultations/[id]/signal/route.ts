@@ -13,12 +13,6 @@ export interface SignalMessage {
   timestamp: number;
 }
 
-interface RoomSignalState {
-  messages: SignalMessage[];
-  peerLastSeen: Record<SignalRole, number>;
-  updatedAt: number;
-}
-
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
 const PEER_ONLINE_WINDOW_MS = 6000;
 const VALID_TYPES = new Set<SignalType>([
@@ -28,40 +22,6 @@ const VALID_TYPES = new Set<SignalType>([
   "ice-candidate",
   "leave",
 ]);
-
-const globalForSignals = globalThis as unknown as {
-  __taburaSignalRooms?: Map<string, RoomSignalState>;
-};
-
-const signalRooms =
-  globalForSignals.__taburaSignalRooms ?? new Map<string, RoomSignalState>();
-globalForSignals.__taburaSignalRooms = signalRooms;
-
-function cleanupExpiredMemoryRooms(now: number) {
-  for (const [key, room] of signalRooms.entries()) {
-    if (now - room.updatedAt > ROOM_TTL_MS) {
-      signalRooms.delete(key);
-    }
-  }
-}
-
-function getOrCreateMemoryRoom(
-  consultationId: string,
-  now: number
-): RoomSignalState {
-  cleanupExpiredMemoryRooms(now);
-  let room = signalRooms.get(consultationId);
-  if (!room) {
-    room = {
-      messages: [],
-      peerLastSeen: { DOCTOR: 0, PATIENT: 0 },
-      updatedAt: now,
-    };
-    signalRooms.set(consultationId, room);
-  }
-  room.updatedAt = now;
-  return room;
-}
 
 async function authorizeParticipant(
   consultationId: string
@@ -123,10 +83,6 @@ export async function GET(
     const sinceParam = Number(req.nextUrl.searchParams.get("since") ?? "0");
     const since = Number.isFinite(sinceParam) && sinceParam >= 0 ? sinceParam : 0;
 
-    // Update presence in memory + Postgres so serverless invocations share state
-    const memRoom = getOrCreateMemoryRoom(id, now);
-    memRoom.peerLastSeen[auth.role] = now;
-
     await prisma.consultPresence.upsert({
       where: {
         consultationId_role: { consultationId: id, role: auth.role },
@@ -178,31 +134,21 @@ export async function GET(
     const latestSeq =
       messages.length > 0 ? messages[messages.length - 1].seq : since;
     const dbPeerLastSeen = otherPresence?.lastSeenAt.getTime() ?? 0;
-    const peerLastSeenMs = Math.max(
-      memRoom.peerLastSeen[otherRole],
-      dbPeerLastSeen
-    );
-    const peerOnline = now - peerLastSeenMs < PEER_ONLINE_WINDOW_MS;
+    const peerOnline = now - dbPeerLastSeen < PEER_ONLINE_WINDOW_MS;
 
     return NextResponse.json({
       messages,
       latestSeq,
       peerOnline,
       peerLastSeen: {
-        DOCTOR: Math.max(
-          memRoom.peerLastSeen.DOCTOR,
-          auth.role === "DOCTOR" ? now : dbPeerLastSeen
-        ),
-        PATIENT: Math.max(
-          memRoom.peerLastSeen.PATIENT,
-          auth.role === "PATIENT" ? now : dbPeerLastSeen
-        ),
+        DOCTOR: auth.role === "DOCTOR" ? now : dbPeerLastSeen,
+        PATIENT: auth.role === "PATIENT" ? now : dbPeerLastSeen,
       },
     });
   } catch (error) {
     console.error("[GET /api/consultations/[id]/signal]", error);
     return NextResponse.json(
-      { error: "Failed to poll signaling messages." },
+      { error: "Signaling database error. Ensure Prisma schema is pushed." },
       { status: 500 }
     );
   }
@@ -227,15 +173,11 @@ export async function POST(
     }
 
     const now = Date.now();
-    const memRoom = getOrCreateMemoryRoom(id, now);
-    memRoom.peerLastSeen[auth.role] = now;
-
     const payloadJson =
       body?.payload !== undefined && body?.payload !== null
         ? JSON.stringify(body.payload)
         : null;
 
-    // Opportunistically prune expired signals (> 2h old) + persist new signal
     const cutoff = new Date(now - ROOM_TTL_MS);
     const [, created] = await prisma.$transaction([
       prisma.consultSignal.deleteMany({
@@ -264,23 +206,11 @@ export async function POST(
       },
     });
 
-    const msg: SignalMessage = {
-      seq: created.seq,
-      senderRole: auth.role,
-      type,
-      payload: body?.payload ?? null,
-      timestamp: now,
-    };
-    memRoom.messages.push(msg);
-    if (memRoom.messages.length > 250) {
-      memRoom.messages = memRoom.messages.slice(-250);
-    }
-
     return NextResponse.json({ ok: true, seq: created.seq });
   } catch (error) {
     console.error("[POST /api/consultations/[id]/signal]", error);
     return NextResponse.json(
-      { error: "Failed to enqueue signaling message." },
+      { error: "Signaling database error. Ensure Prisma schema is pushed." },
       { status: 500 }
     );
   }
@@ -295,7 +225,6 @@ export async function DELETE(
     const auth = await authorizeParticipant(id);
     if ("error" in auth) return auth.error;
 
-    signalRooms.delete(id);
     await prisma.$transaction([
       prisma.consultSignal.deleteMany({ where: { consultationId: id } }),
       prisma.consultPresence.deleteMany({ where: { consultationId: id } }),

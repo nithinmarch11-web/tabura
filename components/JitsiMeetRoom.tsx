@@ -30,11 +30,14 @@ function getRtcConfig(): RTCConfiguration {
         return { iceServers: parsed };
       }
     } catch {
-      // fallback to default Google STUN server
+      // fallback to default Google STUN servers
     }
   }
   return {
-    iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+    ],
   };
 }
 
@@ -53,6 +56,28 @@ function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+function describeMediaError(err: unknown): string {
+  const name = (err as { name?: string })?.name ?? "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "Camera/mic permission was denied. Click the lock icon in your browser address bar to allow Camera & Microphone, then click Reconnect.";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "No camera or microphone was detected on this device.";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return "Your camera or microphone is currently in use by another app or browser window.";
+  }
+  return "Could not access local camera/microphone. Check browser permissions and click Reconnect.";
+}
+
+type ConnectionUiState =
+  | "requesting-media"
+  | "waiting"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "error";
 
 export default function JitsiMeetRoom({
   roomName,
@@ -75,15 +100,23 @@ export default function JitsiMeetRoom({
   const localCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const joinedNotifiedRef = useRef(false);
 
-  const [connectionState, setConnectionState] = useState<
-    "waiting" | "connecting" | "connected"
-  >("waiting");
-  const [rtcDetailState, setRtcDetailState] = useState<string>("new");
+  // Keep callback refs stable so parent re-renders never tear down WebRTC
+  const onJoinedRef = useRef(onJoined);
+  const onLeftRef = useRef(onLeft);
+  useEffect(() => {
+    onJoinedRef.current = onJoined;
+  }, [onJoined]);
+  useEffect(() => {
+    onLeftRef.current = onLeft;
+  }, [onLeft]);
+
+  const [connectionState, setConnectionState] =
+    useState<ConnectionUiState>("requesting-media");
+  const [errorDetail, setErrorDetail] = useState("");
   const [peerOnline, setPeerOnline] = useState(false);
   const [hasRemoteStream, setHasRemoteStream] = useState(false);
-  const [localMediaStatus, setLocalMediaStatus] = useState<
-    "initializing" | "active" | "audio-only" | "no-device"
-  >("initializing");
+  const [hasVideoTrack, setHasVideoTrack] = useState(false);
+  const [hasAudioTrack, setHasAudioTrack] = useState(false);
   const [mediaNotice, setMediaNotice] = useState("");
   const [audioMuted, setAudioMuted] = useState(false);
   const [videoMuted, setVideoMuted] = useState(false);
@@ -107,13 +140,21 @@ export default function JitsiMeetRoom({
     ) => {
       if (!consultationId) return;
       try {
-        await fetch(`/api/consultations/${consultationId}/signal`, {
+        const res = await fetch(`/api/consultations/${consultationId}/signal`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ type, payload }),
         });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          setErrorDetail(data.error || `Signaling error (${res.status})`);
+          setConnectionState("error");
+        }
       } catch {
-        // ignore transient network errors during signaling
+        setErrorDetail("Network error while sending WebRTC signal.");
+        setConnectionState("error");
       }
     },
     [consultationId]
@@ -154,6 +195,16 @@ export default function JitsiMeetRoom({
     localCandidatesRef.current = [];
   }, []);
 
+  // Ensure local <video> always receives the live MediaStream
+  useEffect(() => {
+    if (localVideoRef.current && localStreamRef.current && hasVideoTrack) {
+      if (localVideoRef.current.srcObject !== localStreamRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+      void localVideoRef.current.play().catch(() => {});
+    }
+  }, [hasVideoTrack, videoMuted]);
+
   // Call timer
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -162,77 +213,69 @@ export default function JitsiMeetRoom({
     return () => window.clearInterval(timer);
   }, []);
 
-  // Main WebRTC + HTTP Signaling lifecycle
+  // Main WebRTC + Neon Postgres HTTP Signaling lifecycle
   useEffect(() => {
     let active = true;
     sinceSeqRef.current = 0;
     joinedNotifiedRef.current = false;
-    setConnectionState("waiting");
-    setRtcDetailState("initializing");
-    setHasRemoteStream(false);
-    setPeerOnline(false);
-    setLocalMediaStatus("initializing");
-    setMediaNotice("");
+
+    let pollInterval: number | undefined;
 
     const setupRoom = async () => {
-      // 1. Acquire local media (handles NotReadableError when two windows share one webcam)
+      // 1. Acquire local media
       let stream: MediaStream | null = null;
-      let hasVideo = false;
-      let hasAudio = false;
+      let acquiredVideo = false;
+      let acquiredAudio = false;
 
-      if (navigator.mediaDevices?.getUserMedia) {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (active) {
+          setMediaNotice(
+            "Camera/mic API unavailable in this browser context (requires HTTPS or localhost)."
+          );
+        }
+      } else {
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             video: true,
             audio: true,
           });
-          hasVideo = true;
-          hasAudio = true;
+          acquiredVideo = stream.getVideoTracks().length > 0;
+          acquiredAudio = stream.getAudioTracks().length > 0;
         } catch (err) {
-          logRtc("getUserMedia(video+audio) fallback", (err as Error)?.name);
+          logRtc("getUserMedia(video+audio) failed", (err as Error)?.name);
+          // Try audio-only fallback (e.g. if no camera or camera is locked)
           try {
             stream = await navigator.mediaDevices.getUserMedia({
-              video: true,
-              audio: false,
+              video: false,
+              audio: true,
             });
-            hasVideo = true;
+            acquiredAudio = stream.getAudioTracks().length > 0;
             if (active) {
-              setMediaNotice("Microphone unavailable; video-only active.");
+              setMediaNotice(
+                `${describeMediaError(err)} Audio-only mode active.`
+              );
             }
-          } catch (videoErr) {
-            logRtc(
-              "getUserMedia(video-only) fallback",
-              (videoErr as Error)?.name
-            );
+          } catch (audioErr) {
+            // Try video-only fallback (e.g. if mic is missing/denied)
             try {
               stream = await navigator.mediaDevices.getUserMedia({
-                video: false,
-                audio: true,
+                video: true,
+                audio: false,
               });
-              hasAudio = true;
+              acquiredVideo = stream.getVideoTracks().length > 0;
               if (active) {
-                const isLocked =
-                  (videoErr as Error)?.name === "NotReadableError";
                 setMediaNotice(
-                  isLocked
-                    ? "Camera is in use by another window; audio-only + remote video active."
-                    : "Camera unavailable; audio-only + remote video active."
+                  "Microphone unavailable; camera video-only active."
                 );
               }
             } catch {
               stream = null;
               if (active) {
-                setMediaNotice(
-                  "Camera/mic unavailable. Receiving remote audio/video only."
-                );
+                setMediaNotice(describeMediaError(audioErr || err));
               }
             }
           }
         }
-      } else if (active) {
-        setMediaNotice(
-          "Browser media devices unavailable. Receiving remote stream only."
-        );
       }
 
       if (!active) {
@@ -242,12 +285,16 @@ export default function JitsiMeetRoom({
 
       if (stream) {
         localStreamRef.current = stream;
-        setLocalMediaStatus(hasVideo ? "active" : "audio-only");
-        if (hasVideo && localVideoRef.current) {
+        setHasVideoTrack(acquiredVideo);
+        setHasAudioTrack(acquiredAudio);
+        if (acquiredVideo && localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
+          void localVideoRef.current.play().catch(() => {});
         }
-      } else {
-        setLocalMediaStatus("no-device");
+      }
+
+      if (active) {
+        setConnectionState("waiting");
       }
 
       // 2. Create RTCPeerConnection
@@ -265,19 +312,12 @@ export default function JitsiMeetRoom({
           pc.addTrack(track, stream);
         });
       }
-      if (!hasVideo) {
+      if (!acquiredVideo) {
         pc.addTransceiver("video", { direction: "recvonly" });
       }
-      if (!hasAudio) {
+      if (!acquiredAudio) {
         pc.addTransceiver("audio", { direction: "recvonly" });
       }
-
-      const syncDetailState = () => {
-        if (!active) return;
-        const summary = `${pc.connectionState}/${pc.iceConnectionState}/${pc.signalingState}`;
-        setRtcDetailState(pc.iceConnectionState || pc.connectionState);
-        logRtc("state", summary);
-      };
 
       pc.ontrack = (event) => {
         if (!active) return;
@@ -294,11 +334,14 @@ export default function JitsiMeetRoom({
             remoteVideoRef.current.srcObject = remoteStream;
           }
         }
+        if (remoteVideoRef.current) {
+          void remoteVideoRef.current.play().catch(() => {});
+        }
         setHasRemoteStream(true);
         setConnectionState("connected");
         if (!joinedNotifiedRef.current) {
           joinedNotifiedRef.current = true;
-          onJoined?.();
+          onJoinedRef.current?.();
         }
       };
 
@@ -311,14 +354,14 @@ export default function JitsiMeetRoom({
       };
 
       pc.onconnectionstatechange = () => {
-        syncDetailState();
         if (!active) return;
         const st = pc.connectionState;
+        logRtc("connectionState", st);
         if (st === "connected") {
           setConnectionState("connected");
           if (!joinedNotifiedRef.current) {
             joinedNotifiedRef.current = true;
-            onJoined?.();
+            onJoinedRef.current?.();
           }
         } else if (st === "connecting") {
           setConnectionState("connecting");
@@ -329,8 +372,8 @@ export default function JitsiMeetRoom({
       };
 
       pc.oniceconnectionstatechange = () => {
-        syncDetailState();
         if (!active) return;
+        logRtc("iceConnectionState", pc.iceConnectionState);
         if (
           pc.iceConnectionState === "connected" ||
           pc.iceConnectionState === "completed"
@@ -338,8 +381,6 @@ export default function JitsiMeetRoom({
           setConnectionState("connected");
         }
       };
-
-      pc.onsignalingstatechange = syncDetailState;
 
       const sendOffer = async (resendExisting = false) => {
         if (!active || role !== "DOCTOR" || !pcRef.current) return;
@@ -350,7 +391,6 @@ export default function JitsiMeetRoom({
             pcRef.current.signalingState === "have-local-offer" &&
             pcRef.current.localDescription
           ) {
-            logRtc("re-sending existing offer + cached ICE");
             await postSignal("offer", pcRef.current.localDescription);
             for (const cand of localCandidatesRef.current) {
               await postSignal("ice-candidate", cand);
@@ -358,12 +398,9 @@ export default function JitsiMeetRoom({
             return;
           }
 
-          if (pcRef.current.signalingState !== "stable") {
-            return;
-          }
+          if (pcRef.current.signalingState !== "stable") return;
           const offer = await pcRef.current.createOffer();
           await pcRef.current.setLocalDescription(offer);
-          logRtc("sent initial offer");
           await postSignal("offer", offer);
         } catch (err) {
           logRtc("sendOffer error", err);
@@ -387,11 +424,9 @@ export default function JitsiMeetRoom({
         if (!currentPc || !active) return;
 
         if (msg.type === "hello" && role === "DOCTOR") {
-          logRtc("received hello from PATIENT");
           await sendOffer(true);
         } else if (msg.type === "offer" && role === "PATIENT") {
           try {
-            logRtc("received offer from DOCTOR");
             setConnectionState("connecting");
             if (currentPc.signalingState !== "stable") {
               await currentPc.setLocalDescription({ type: "rollback" });
@@ -401,7 +436,6 @@ export default function JitsiMeetRoom({
             await flushPendingIce();
             const answer = await currentPc.createAnswer();
             await currentPc.setLocalDescription(answer);
-            logRtc("sent answer to DOCTOR");
             await postSignal("answer", answer);
           } catch (err) {
             logRtc("handle offer error", err);
@@ -409,7 +443,6 @@ export default function JitsiMeetRoom({
         } else if (msg.type === "answer" && role === "DOCTOR") {
           try {
             if (currentPc.signalingState === "have-local-offer") {
-              logRtc("received answer from PATIENT");
               const desc = msg.payload as RTCSessionDescriptionInit;
               await currentPc.setRemoteDescription(
                 new RTCSessionDescription(desc)
@@ -431,24 +464,21 @@ export default function JitsiMeetRoom({
             pendingIceRef.current.push(candidate);
           }
         } else if (msg.type === "leave") {
-          logRtc("peer left room");
           setHasRemoteStream(false);
           setConnectionState("waiting");
-          onLeft?.();
+          onLeftRef.current?.();
         }
       };
 
-      // Announce readiness or send initial offer
       if (consultationId) {
         if (role === "DOCTOR") {
           await sendOffer(false);
         } else {
-          logRtc("sending hello to DOCTOR");
           await postSignal("hello", { displayName });
         }
       }
 
-      // 3. Poll signaling endpoint every 1000ms
+      // 3. Poll Neon Postgres signaling endpoint every 1000ms
       const pollOnce = async () => {
         if (!active || !consultationId) return;
         try {
@@ -456,7 +486,18 @@ export default function JitsiMeetRoom({
             `/api/consultations/${consultationId}/signal?since=${sinceSeqRef.current}`,
             { cache: "no-store" }
           );
-          if (!res.ok || !active) return;
+          if (!active) return;
+          if (!res.ok) {
+            const errBody = (await res.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setErrorDetail(
+              errBody.error || `Signaling error (${res.status})`
+            );
+            setConnectionState("error");
+            return;
+          }
+
           const data = (await res.json()) as {
             messages?: SignalMessage[];
             latestSeq?: number;
@@ -479,28 +520,23 @@ export default function JitsiMeetRoom({
             sinceSeqRef.current = data.latestSeq;
           }
         } catch {
-          // ignore transient poll errors
+          // ignore transient poll blip
         }
       };
 
       void pollOnce();
-      const pollInterval = window.setInterval(() => {
+      pollInterval = window.setInterval(() => {
         void pollOnce();
       }, 1000);
-
-      return () => {
-        window.clearInterval(pollInterval);
-      };
     };
 
-    let cleanupPoll: (() => void) | undefined;
-    void setupRoom().then((fn) => {
-      cleanupPoll = fn;
-    });
+    void setupRoom();
 
     return () => {
       active = false;
-      cleanupPoll?.();
+      if (pollInterval !== undefined) {
+        window.clearInterval(pollInterval);
+      }
       closePeerConnection();
       stopTracks();
     };
@@ -509,8 +545,6 @@ export default function JitsiMeetRoom({
     consultationId,
     displayName,
     logRtc,
-    onJoined,
-    onLeft,
     postSignal,
     reconnectToken,
     role,
@@ -544,6 +578,15 @@ export default function JitsiMeetRoom({
   };
 
   const handleReconnect = async () => {
+    setConnectionState("reconnecting");
+    setErrorDetail("");
+    setHasRemoteStream(false);
+    setPeerOnline(false);
+    setHasVideoTrack(false);
+    setHasAudioTrack(false);
+    setAudioMuted(false);
+    setVideoMuted(false);
+    setMediaNotice("");
     if (consultationId) {
       await fetch(`/api/consultations/${consultationId}/signal`, {
         method: "DELETE",
@@ -553,11 +596,17 @@ export default function JitsiMeetRoom({
   };
 
   const statusBadgeText =
-    connectionState === "connected" && hasRemoteStream
-      ? "WebRTC • Live P2P"
+    connectionState === "error"
+      ? `Error: ${errorDetail || "Connection failed"}`
+      : connectionState === "requesting-media"
+      ? "Requesting camera/mic…"
+      : connectionState === "reconnecting"
+      ? "Reconnecting…"
+      : connectionState === "connected" && hasRemoteStream
+      ? "Connected (Live)"
       : connectionState === "connecting" || peerOnline
-      ? `Connecting (${rtcDetailState})…`
-      : `Waiting for Peer (${rtcDetailState})`;
+      ? "Connecting…"
+      : `Waiting for ${peerName}…`;
 
   return (
     <div className={`flex flex-col h-full w-full ${className}`}>
@@ -566,10 +615,18 @@ export default function JitsiMeetRoom({
         {/* Top Overlay Strip */}
         <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#063B2E]/90 backdrop-blur-xs border border-secondary-fixed/40 text-secondary-fixed text-[11px] font-bold">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full backdrop-blur-xs border text-[11px] font-bold ${
+                connectionState === "error"
+                  ? "bg-red-950/90 border-red-400/50 text-red-200"
+                  : "bg-[#063B2E]/90 border-secondary-fixed/40 text-secondary-fixed"
+              }`}
+            >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  connectionState === "connected" && hasRemoteStream
+                  connectionState === "error"
+                    ? "bg-red-400"
+                    : connectionState === "connected" && hasRemoteStream
                     ? "bg-secondary-fixed"
                     : "bg-amber-400 animate-pulse"
                 }`}
@@ -605,7 +662,9 @@ export default function JitsiMeetRoom({
             </div>
             <div className="space-y-1.5 max-w-md">
               <p className="text-base font-bold text-white">
-                {peerOnline
+                {connectionState === "error"
+                  ? `Error: ${errorDetail}`
+                  : peerOnline
                   ? `Connecting to ${peerName}…`
                   : `Waiting for ${peerName} to join…`}
               </p>
@@ -625,16 +684,16 @@ export default function JitsiMeetRoom({
             playsInline
             muted
             className={`w-full h-full object-cover ${
-              localMediaStatus === "active" && !videoMuted ? "block" : "hidden"
+              hasVideoTrack && !videoMuted ? "block" : "hidden"
             }`}
           />
 
-          {(localMediaStatus !== "active" || videoMuted) && (
+          {(!hasVideoTrack || videoMuted) && (
             <div className="flex flex-col items-center justify-center gap-1 p-2 text-center">
               <span className="material-symbols-outlined text-[24px] text-primary-fixed-dim">
                 {videoMuted
                   ? "videocam_off"
-                  : localMediaStatus === "audio-only"
+                  : hasAudioTrack
                   ? "mic"
                   : "person"}
               </span>
@@ -653,16 +712,24 @@ export default function JitsiMeetRoom({
         </div>
       </div>
 
+      {/* Inline Media / Device Notice Banner */}
+      {mediaNotice && (
+        <div className="mt-2.5 px-3.5 py-2 rounded-xl bg-amber-950/60 border border-amber-400/30 text-amber-200 text-xs flex items-center gap-2">
+          <span className="material-symbols-outlined text-[16px] shrink-0">
+            warning
+          </span>
+          <span>{mediaNotice}</span>
+        </div>
+      )}
+
       {/* Controls Strip */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={toggleAudio}
-            disabled={
-              localMediaStatus !== "active" && localMediaStatus !== "audio-only"
-            }
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-40 ${
+            disabled={!hasAudioTrack}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               audioMuted
                 ? "bg-error text-on-error border-error"
                 : "bg-[#063B2E] text-white border-white/15 hover:bg-white/10"
@@ -677,8 +744,8 @@ export default function JitsiMeetRoom({
           <button
             type="button"
             onClick={toggleVideo}
-            disabled={localMediaStatus !== "active"}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-40 ${
+            disabled={!hasVideoTrack}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               videoMuted
                 ? "bg-error text-on-error border-error"
                 : "bg-[#063B2E] text-white border-white/15 hover:bg-white/10"
