@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -13,6 +13,7 @@ model User {
   name             String
   email            String          @unique
   passwordHash     String
+  role             String          @default("PATIENT")
   dob              String?
   bloodType        String?
   emergencyContact String?
@@ -26,6 +27,8 @@ model User {
   medications      Medication[]
   doseLogs         DoseLog[]
   refills          RefillRequest[]
+  doctorProfile    Doctor?
+  consultations    Consultation[]  @relation("PatientConsultations")
 }
 
 model Medication {
@@ -71,4 +74,67 @@ model RefillRequest {
   pharmacy     String?
   status       String     @default("PENDING")
   requestedAt  DateTime   @default(now())
+}
+
+model Doctor {
+  id               String         @id @default(cuid())
+  userId           String         @unique
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialty        String
+  clinicianCode    String
+  status           String         @default("ONLINE")
+  nextAvailableMin Int            @default(7)
+  createdAt        DateTime       @default(now())
+  consultations    Consultation[] @relation("DoctorConsultations")
+}
+
+model Consultation {
+  id              String    @id @default(cuid())
+  sessionCode     String    @unique
+  patientId       String
+  patient         User      @relation("PatientConsultations", fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId        String
+  doctor          Doctor    @relation("DoctorConsultations", fields: [doctorId], references: [id], onDelete: Cascade)
+  slotLabel       String
+  scheduledAt     DateTime
+  durationMin     Int       @default(10)
+  status          String    @default("UPCOMING")
+  reason          String?
+  attachSnapshot  Boolean   @default(true)
+  snapshotJson    String?
+  jitsiRoom       String
+  assessmentNotes String?
+  followUpNotes   String?
+  startedAt       DateTime?
+  endedAt         DateTime?
+  createdAt       DateTime  @default(now())
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  email     String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model ConsultSignal {
+  seq            Int      @id @default(autoincrement())
+  consultationId String
+  senderRole     String
+  type           String
+  payloadJson    String?
+  createdAt      DateTime @default(now())
+
+  @@index([consultationId, seq])
+}
+
+model ConsultPresence {
+  consultationId String
+  role           String
+  lastSeenAt     DateTime @default(now())
+
+  @@id([consultationId, role])
 }

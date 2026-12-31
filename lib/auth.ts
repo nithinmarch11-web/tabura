@@ -6,12 +6,15 @@ const SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET ?? "tabura-serene-pulse-secret-key-2026"
 );
 
+export type UserRole = "PATIENT" | "DOCTOR";
+
 export async function createSession(
   userId: string,
   email: string,
-  rememberMe: boolean
+  rememberMe: boolean,
+  role: UserRole = "PATIENT"
 ) {
-  const token = await new SignJWT({ userId, email })
+  const token = await new SignJWT({ userId, email, role })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(rememberMe ? "30d" : "12h")
@@ -35,7 +38,12 @@ export async function getSession() {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, SECRET);
-    return payload as { userId: string; email: string };
+    const typed = payload as { userId: string; email: string; role?: UserRole };
+    return {
+      userId: typed.userId,
+      email: typed.email,
+      role: typed.role ?? ("PATIENT" as UserRole),
+    };
   } catch {
     return null;
   }

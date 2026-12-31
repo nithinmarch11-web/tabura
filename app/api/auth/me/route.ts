@@ -14,6 +14,16 @@ export async function GET() {
             id: true,
             name: true,
             email: true,
+            role: true,
+            doctorProfile: {
+                select: {
+                    id: true,
+                    specialty: true,
+                    clinicianCode: true,
+                    status: true,
+                    nextAvailableMin: true,
+                },
+            },
         },
     });
 

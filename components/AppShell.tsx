@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import AddMedicationModal from "./AddMedicationModal";
@@ -62,7 +62,9 @@ export default function AppShell({
 
   return (
     <div className="min-h-screen bg-surface flex flex-col">
-      <Sidebar user={user} />
+      <Suspense fallback={null}>
+        <Sidebar user={user} />
+      </Suspense>
       <div className="lg:pl-72 flex flex-col flex-1 min-w-0 pt-16 lg:pt-0">
         <Header
           title={title}

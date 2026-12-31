@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0F5C5C">
+  <meta name="description" content="VoiceForm helps you fill a student scholarship or bus pass application by speaking or typing in English or Kannada. Your answers are never stored.">
+  <meta name="referrer" content="no-referrer">
+  <title>VoiceForm — Guided form filling</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/i18n.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skipLink">Skip to main content</a>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false">
+            <rect x="18" y="7" width="12" height="20" rx="6" fill="currentColor"/>
+            <path d="M12.5 22a11.5 11.5 0 0 0 23 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+            <path d="M24 33.5V39M17 39h14" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="37.5" cy="12.5" r="4" fill="#FBBF24"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">VoiceForm</span>
+          <span class="brand-tagline" data-i18n="brandTagline">Guided form filling</span>
+        </span>
+      </div>
+
+      <div class="header-actions">
+        <button id="language-toggle" class="header-pill language-toggle" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M3.5 12h17M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span id="language-toggle-label">ಕನ್ನಡ</span>
+        </button>
+        <div class="header-pill privacy-pill">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="15.5" r="1.3" fill="currentColor"/>
+          </svg>
+          <span data-i18n="privacyPill">Private • Not stored</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="main-content" tabindex="-1">
+
+      <!-- Language selection -->
+      <section id="language-screen" class="screen language-screen" aria-labelledby="language-title">
+        <div class="language-intro">
+          <p class="eyebrow">
+            <span>Easy forms by voice</span>
+            <span class="eyebrow-sep" aria-hidden="true">•</span>
+            <span lang="kn">ಧ್ವನಿಯಿಂದ ಸುಲಭ ಅರ್ಜಿ</span>
+          </p>
+          <h1 id="language-title" class="hero-title">
+            <span>Fill your form by speaking.</span>
+            <span class="kn-line" lang="kn">ಮಾತನಾಡುವ ಮೂಲಕ ಅರ್ಜಿ ಭರ್ತಿ ಮಾಡಿ.</span>
+          </h1>
+          <p class="hero-subtitle">VoiceForm asks one simple question at a time, reads your answer back, and creates a filled PDF for you.</p>
+          <p class="hero-subtitle" lang="kn">ವಾಯ್ಸ್‌ಫಾರ್ಮ್ ಒಂದೊಂದೇ ಸರಳ ಪ್ರಶ್ನೆ ಕೇಳುತ್ತದೆ, ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಮತ್ತೆ ಓದುತ್ತದೆ ಮತ್ತು ಭರ್ತಿಯಾದ PDF ತಯಾರಿಸುತ್ತದೆ.</p>
+        </div>
+
+        <div id="language-error" class="alert alert-error" role="alert" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3.5 22 20H2L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 9.5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="12" cy="17.2" r="1.2" fill="currentColor"/>
+          </svg>
+          <div class="alert-copy">
+            <p>VoiceForm could not load. Please check your connection and try again.</p>
+            <p lang="kn">ವಾಯ್ಸ್‌ಫಾರ್ಮ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</p>
+            <button id="language-retry" class="btn btn-secondary btn-small" type="button">
+              <span>Try again</span>
+              <span lang="kn">ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="language-choices" role="group" aria-label="Choose your language / ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ">
+          <button id="choose-english" class="language-card language-card-en" type="button" disabled>
+            <span class="language-card-code" aria-hidden="true">A</span>
+            <span class="language-card-copy">
+              <span class="language-card-name" lang="en">English</span>
+              <span class="language-card-sub" lang="en">Continue in English</span>
+            </span>
+            <svg class="language-card-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <button id="choose-kannada" class="language-card language-card-kn" type="button" disabled lang="kn">
+            <span class="language-card-code" aria-hidden="true">ಅ</span>
+            <span class="language-card-copy">
+              <span class="language-card-name">ಕನ್ನಡ</span>
+              <span class="language-card-sub">ಕನ್ನಡದಲ್ಲಿ ಮುಂದುವರಿಯಿರಿ</span>
+            </span>
+            <svg class="language-card-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="language-privacy">
+          <span class="language-privacy-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="m9.5 15.6 1.8 1.8 3.4-3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <div class="language-privacy-copy">
+            <p class="language-privacy-title">Your answers stay private</p>
+            <p class="language-privacy-text">VoiceForm does not save your answers or voice. Everything is cleared when you close this page.</p>
+            <p class="language-privacy-title kn-title" lang="kn">ನಿಮ್ಮ ಉತ್ತರಗಳು ಖಾಸಗಿಯಾಗಿರುತ್ತವೆ</p>
+            <p class="language-privacy-text" lang="kn">ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ಅಥವಾ ಧ್ವನಿಯನ್ನು ವಾಯ್ಸ್‌ಫಾರ್ಮ್ ಸಂಗ್ರಹಿಸುವುದಿಲ್ಲ. ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿದಾಗ ಎಲ್ಲವೂ ಅಳಿಸಿಹೋಗುತ್ತದೆ.</p>
+            <p class="language-methods">You can speak or type your answers. <span lang="kn">ನೀವು ಮಾತನಾಡಬಹುದು ಅಥವಾ ಟೈಪ್ ಮಾಡಬಹುದು.</span></p>
+          </div>
+        </div>
+
+        <p class="language-best">Works best in Chrome, Edge or Safari. <span lang="kn">Chrome, Edge ಅಥವಾ Safari ನಲ್ಲಿ ಉತ್ತಮವಾಗಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ.</span></p>
+      </section>
+
+      <!-- One question at a time -->
+      <section id="form-screen" class="screen form-screen" aria-labelledby="question-text" hidden>
+        <div class="form-topbar">
+          <div class="progress-wrap">
+            <div class="progress-copy">
+              <span id="progress-text" class="progress-text"></span>
+              <span id="progress-percent" class="progress-percent" aria-hidden="true"></span>
+            </div>
+            <div id="progress-track" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="1" data-progress="1">
+              <div class="progress-fill"></div>
+            </div>
+          </div>
+          <div class="form-topbar-actions">
+            <button id="back-to-review" class="btn btn-quiet btn-small" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M19 12H6M11 6.5 5.5 12 11 17.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="backToAnswers">Back to answers</span>
+            </button>
+            <button id="repeat-button" class="btn btn-quiet btn-small" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 9.5v-4l2.6 2.3A8 8 0 1 1 4.8 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M8.5 11.5v5.2M8.5 16.5l2.4-2.3M8.7 12.8c2.3-1 4 .4 4 2.8 0 2.2-1.7 3.5-4 2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="repeatQuestion">Repeat question</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="question-block">
+          <p id="field-label" class="eyebrow field-label"></p>
+          <h1 id="question-text" class="question-text" tabindex="-1"></h1>
+          <p id="question-hint" class="question-hint"></p>
+        </div>
+
+        <div id="answer-error" class="alert alert-error" role="alert" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3.5 22 20H2L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 9.5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="12" cy="17.2" r="1.2" fill="currentColor"/>
+          </svg>
+          <p id="answer-error-text"></p>
+        </div>
+
+        <div id="voice-area" class="voice-area">
+          <div id="mic-wrap" class="mic-wrap">
+            <span class="mic-ripple" aria-hidden="true"></span>
+            <span class="mic-ripple mic-ripple-2" aria-hidden="true"></span>
+            <button id="mic-button" class="mic-button" type="button" aria-pressed="false">
+              <span class="mic-inner">
+                <svg class="mic-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                  <rect x="23" y="8" width="18" height="31" rx="9" fill="currentColor"/>
+                  <path d="M14 30a18 18 0 0 0 36 0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+                  <path d="M32 48v8M23 56h18" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+                <span id="mic-label" class="mic-label">Speak</span>
+              </span>
+            </button>
+          </div>
+          <p id="voice-status" class="voice-status" role="status" aria-live="polite"></p>
+          <div id="transcript-box" class="transcript-box" hidden>
+            <span class="transcript-label" data-i18n="youSaid">What I heard</span>
+            <p id="transcript-text" class="transcript-text"></p>
+          </div>
+        </div>
+
+        <div id="manual-area" class="manual-area">
+          <div class="divider">
+            <span data-i18n="orType">Or type your answer</span>
+          </div>
+          <form id="typed-form" class="typed-form" novalidate>
+            <label for="typed-input" id="typed-label" class="sr-only">Your answer</label>
+            <div class="input-row">
+              <input id="typed-input" class="text-input" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" maxlength="600" enterkeyhint="done">
+              <button id="typed-submit" class="btn btn-secondary typed-submit" type="submit">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 12.5 20 4l-5.5 16-3.2-6.3L4 12.5Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                  <path d="m11.3 13.7 3.6-3.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="useTyped">Use typed answer</span>
+              </button>
+            </div>
+          </form>
+          <div id="choice-area" class="choice-area" hidden>
+            <p id="choice-label" class="choice-label" data-i18n="orChoose">Or choose one</p>
+            <div id="choice-buttons" class="choice-buttons" role="group" aria-labelledby="choice-label"></div>
+          </div>
+        </div>
+
+        <div id="confirm-panel" class="confirm-panel" role="group" aria-labelledby="confirm-prompt" aria-describedby="confirm-value" hidden>
+          <p class="eyebrow" data-i18n="checkAnswer">Please check</p>
+          <p id="confirm-prompt" class="confirm-prompt" data-i18n="confirmPrompt">I heard this answer. Is it correct?</p>
+          <p id="confirm-value" class="confirm-value" tabindex="-1"></p>
+          <div class="confirm-actions">
+            <button id="confirm-yes" class="btn btn-primary btn-huge" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="yesNext">Yes, Next</span>
+            </button>
+            <button id="confirm-retry" class="btn btn-secondary btn-huge" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M5 8.5V4l2.6 2.3A8 8 0 1 1 5.8 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="tryAgain">Try Again</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Review and download -->
+      <section id="review-screen" class="screen review-screen" aria-labelledby="review-title" hidden>
+        <div class="review-head">
+          <p class="eyebrow" data-i18n="reviewEyebrow">Almost done</p>
+          <h1 id="review-title" class="section-title" tabindex="-1" data-i18n="reviewTitle">Check your answers</h1>
+          <p class="section-subtitle" data-i18n="reviewSubtitle">Make sure everything is correct. Tap Edit to change an answer. Then download your filled application.</p>
+        </div>
+
+        <div id="pdf-error-summary" class="alert alert-error" role="alert" tabindex="-1" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3.5 22 20H2L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 9.5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="12" cy="17.2" r="1.2" fill="currentColor"/>
+          </svg>
+          <div class="alert-copy">
+            <p id="pdf-error-text"></p>
+            <p id="pdf-error-sub" class="alert-sub" hidden></p>
+          </div>
+        </div>
+
+        <div class="review-table-wrap">
+          <table class="review-table">
+            <caption class="sr-only" data-i18n="reviewCaption">Your answers</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="reviewColField">Question</th>
+                <th scope="col" data-i18n="reviewColAnswer">Your answer</th>
+                <th scope="col"><span class="sr-only" data-i18n="reviewColEdit">Change answer</span></th>
+              </tr>
+            </thead>
+            <tbody id="review-body"></tbody>
+          </table>
+        </div>
+
+        <div class="review-actions">
+          <button id="download-button" class="btn btn-primary btn-download" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4.5 18.5v1.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-1.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="download-label" data-i18n="downloadPdf">Download filled application (PDF)</span>
+          </button>
+          <p id="pdf-status" class="status-message status-success" role="status" aria-live="polite" hidden></p>
+          <button id="start-new-button" class="btn btn-start-new" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M5 8.5V4l2.6 2.3A8 8 0 1 1 5.8 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-i18n="startNew">Start a new form</span>
+          </button>
+        </div>
+
+        <div class="review-privacy">
+          <span class="review-privacy-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="m9.5 15.6 1.8 1.8 3.4-3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <div class="review-privacy-copy">
+            <p class="review-privacy-title" data-i18n="privacyReviewTitle">Your privacy is protected</p>
+            <p class="review-privacy-text" data-i18n="privacyReviewText">VoiceForm does not save or share your answers. Your PDF is created only when you tap Download and is sent directly to your device.</p>
+            <p class="review-cleared" data-i18n="reviewClearedNote">If you close or refresh this page, your answers will be cleared.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p data-i18n="footerNote">VoiceForm works best with your voice in Chrome, Edge or Safari. You can always type instead.</p>
+    </footer>
+  </div>
+
+  <dialog id="new-form-dialog" class="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-card">
+      <span class="dialog-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M5 8.5V4l2.6 2.3A8 8 0 1 1 5.8 12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <h2 id="dialog-title" data-i18n="dialogTitle">Start a new form?</h2>
+      <p id="dialog-body" data-i18n="dialogBody">Your current answers will be cleared. They are not saved anywhere.</p>
+      <div class="dialog-actions">
+        <button id="dialog-cancel" class="btn btn-secondary" type="button" data-i18n="dialogCancel">Keep my answers</button>
+        <button id="dialog-confirm" class="btn btn-danger" type="button" data-i18n="dialogConfirm">Start new form</button>
+      </div>
+    </div>
+  </dialog>
+
+  <noscript>
+    <div class="noscript">
+      <p>VoiceForm needs JavaScript to work. Please enable JavaScript in your browser and reload this page.</p>
+      <p lang="kn">ವಾಯ್ಸ್‌ಫಾರ್ಮ್ ಕೆಲಸ ಮಾಡಲು JavaScript ಬೇಕು. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ JavaScript ಸಕ್ರಿಯಗೊಳಿಸಿ ಮತ್ತು ಈ ಪುಟವನ್ನು ಮತ್ತೆ ಲೋಡ್ ಮಾಡಿ.</p>
+    </div>
+  </noscript>
+</body>
+</html>

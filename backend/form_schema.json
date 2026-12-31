@@ -1,0 +1,236 @@
+{
+  "form_id": "student_scholarship_bus_pass",
+  "title_en": "Student Scholarship / Bus Pass Application",
+  "title_kn": "ವಿದ್ಯಾರ್ಥಿ ವೇತನ / ಬಸ್ ಪಾಸ್ ಅರ್ಜಿ",
+  "description_en": "Answer one simple question at a time. You can speak or type. We will read your answer back before saving it.",
+  "description_kn": "ಒಂದೊಂದೇ ಸರಳ ಪ್ರಶ್ನೆಗೆ ಉತ್ತರಿಸಿ. ನೀವು ಮಾತನಾಡಬಹುದು ಅಥವಾ ಟೈಪ್ ಮಾಡಬಹುದು. ಉಳಿಸುವ ಮೊದಲು ನಿಮ್ಮ ಉತ್ತರವನ್ನು ನಾವು ಮತ್ತೆ ಓದಿ ಹೇಳುತ್ತೇವೆ.",
+  "fields": [
+    {
+      "id": "full_name",
+      "label_en": "Full Name",
+      "label_kn": "ಪೂರ್ಣ ಹೆಸರು",
+      "question_en": "What is your full name?",
+      "question_kn": "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು ಏನು?",
+      "hint_en": "Say your name as it appears on your documents.",
+      "hint_kn": "ನಿಮ್ಮ ದಾಖಲೆಗಳಲ್ಲಿ ಇರುವಂತೆ ಹೆಸರನ್ನು ಹೇಳಿ.",
+      "placeholder_en": "For example: Ravi Kumar",
+      "placeholder_kn": "ಉದಾಹರಣೆ: ರವಿ ಕುಮಾರ್",
+      "type": "text",
+      "options": [],
+      "validation": {
+        "required": true,
+        "min_length": 2,
+        "max_length": 120,
+        "error_en": "Please enter your full name.",
+        "error_kn": "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ."
+      }
+    },
+    {
+      "id": "date_of_birth",
+      "label_en": "Date of Birth",
+      "label_kn": "ಹುಟ್ಟಿದ ದಿನಾಂಕ",
+      "question_en": "What is your date of birth? You can say the day, month and year.",
+      "question_kn": "ನಿಮ್ಮ ಹುಟ್ಟಿದ ದಿನಾಂಕ ಏನು? ದಿನ, ತಿಂಗಳು ಮತ್ತು ವರ್ಷವನ್ನು ಹೇಳಬಹುದು.",
+      "hint_en": "It will be saved as DD/MM/YYYY, for example 15/08/2005.",
+      "hint_kn": "ಇದನ್ನು DD/MM/YYYY ರೂಪದಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ, ಉದಾಹರಣೆಗೆ 15/08/2005.",
+      "placeholder_en": "DD/MM/YYYY",
+      "placeholder_kn": "DD/MM/YYYY",
+      "type": "date",
+      "options": [],
+      "validation": {
+        "required": true,
+        "pattern": "^\\d{2}/\\d{2}/\\d{4}$",
+        "valid_date": true,
+        "not_future": true,
+        "error_en": "Please use a real date in DD/MM/YYYY format.",
+        "error_kn": "ದಯವಿಟ್ಟು DD/MM/YYYY ರೂಪದಲ್ಲಿ ಸರಿಯಾದ ದಿನಾಂಕ ನೀಡಿ."
+      },
+      "format": "date"
+    },
+    {
+      "id": "gender",
+      "label_en": "Gender",
+      "label_kn": "ಲಿಂಗ",
+      "question_en": "What is your gender? You can say male, female, or other.",
+      "question_kn": "ನಿಮ್ಮ ಲಿಂಗ ಯಾವುದು? ಪುರುಷ, ಮಹಿಳೆ ಅಥವಾ ಇತರೆ ಎಂದು ಹೇಳಬಹುದು.",
+      "hint_en": "Choose one option: Male, Female, Other, or Prefer not to say.",
+      "hint_kn": "ಒಂದನ್ನು ಆಯ್ಕೆಮಾಡಿ: ಪುರುಷ, ಮಹಿಳೆ, ಇತರೆ ಅಥವಾ ಹೇಳಲು ಇಷ್ಟವಿಲ್ಲ.",
+      "placeholder_en": "Male / Female / Other",
+      "placeholder_kn": "ಪುರುಷ / ಮಹಿಳೆ / ಇತರೆ",
+      "type": "select",
+      "options": [
+        {
+          "value": "Male",
+          "label_en": "Male",
+          "label_kn": "ಪುರುಷ"
+        },
+        {
+          "value": "Female",
+          "label_en": "Female",
+          "label_kn": "ಮಹಿಳೆ"
+        },
+        {
+          "value": "Other",
+          "label_en": "Other",
+          "label_kn": "ಇತರೆ"
+        },
+        {
+          "value": "Prefer not to say",
+          "label_en": "Prefer not to say",
+          "label_kn": "ಹೇಳಲು ಇಷ್ಟವಿಲ್ಲ"
+        }
+      ],
+      "validation": {
+        "required": true,
+        "error_en": "Please choose Male, Female, Other, or Prefer not to say.",
+        "error_kn": "ದಯವಿಟ್ಟು ಪುರುಷ, ಮಹಿಳೆ, ಇತರೆ ಅಥವಾ ಹೇಳಲು ಇಷ್ಟವಿಲ್ಲ ಎಂಬುದನ್ನು ಆಯ್ಕೆಮಾಡಿ."
+      }
+    },
+    {
+      "id": "phone_number",
+      "label_en": "Phone Number",
+      "label_kn": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+      "question_en": "What is your 10-digit mobile number?",
+      "question_kn": "ನಿಮ್ಮ 10 ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಏನು?",
+      "hint_en": "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.",
+      "hint_kn": "6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವ 10 ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+      "placeholder_en": "For example: 98765 43210",
+      "placeholder_kn": "ಉದಾಹರಣೆ: 98765 43210",
+      "type": "phone",
+      "options": [],
+      "validation": {
+        "required": true,
+        "pattern": "^[6-9]\\d{9}$",
+        "digits": 10,
+        "error_en": "Please enter a 10-digit mobile number starting with 6, 7, 8 or 9.",
+        "error_kn": "ದಯವಿಟ್ಟು 6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವ 10 ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ."
+      },
+      "format": "digit-groups",
+      "group_size": 5
+    },
+    {
+      "id": "guardian_name",
+      "label_en": "Parent / Guardian Name",
+      "label_kn": "ಪೋಷಕರು / ರಕ್ಷಕರ ಹೆಸರು",
+      "question_en": "What is your parent or guardian's full name?",
+      "question_kn": "ನಿಮ್ಮ ಪೋಷಕರು ಅಥವಾ ರಕ್ಷಕರ ಪೂರ್ಣ ಹೆಸರು ಏನು?",
+      "hint_en": "Say the full name of your parent or guardian.",
+      "hint_kn": "ನಿಮ್ಮ ಪೋಷಕರು ಅಥವಾ ರಕ್ಷಕರ ಪೂರ್ಣ ಹೆಸರನ್ನು ಹೇಳಿ.",
+      "placeholder_en": "For example: Suresh Kumar",
+      "placeholder_kn": "ಉದಾಹರಣೆ: ಸುರೇಶ್ ಕುಮಾರ್",
+      "type": "text",
+      "options": [],
+      "validation": {
+        "required": true,
+        "min_length": 2,
+        "max_length": 120,
+        "error_en": "Please enter your parent or guardian's full name.",
+        "error_kn": "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪೋಷಕರು ಅಥವಾ ರಕ್ಷಕರ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ."
+      }
+    },
+    {
+      "id": "annual_income",
+      "label_en": "Annual Family Income (INR)",
+      "label_kn": "ವಾರ್ಷಿಕ ಕುಟುಂಬ ಆದಾಯ (ರೂ.)",
+      "question_en": "What is your family's total yearly income in rupees?",
+      "question_kn": "ನಿಮ್ಮ ಕುಟುಂಬದ ವಾರ್ಷಿಕ ಒಟ್ಟು ಆದಾಯ ಎಷ್ಟು? ರೂಪಾಯಿಗಳಲ್ಲಿ ಹೇಳಿ.",
+      "hint_en": "Enter only the amount in rupees, for example 120000.",
+      "hint_kn": "ರೂಪಾಯಿಗಳಲ್ಲಿ ಮೊತ್ತವನ್ನು ಮಾತ್ರ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ 120000.",
+      "placeholder_en": "For example: 120000",
+      "placeholder_kn": "ಉದಾಹರಣೆ: 120000",
+      "type": "number",
+      "options": [],
+      "validation": {
+        "required": true,
+        "min": 0,
+        "max": 100000000,
+        "error_en": "Please enter a valid yearly income amount.",
+        "error_kn": "ದಯವಿಟ್ಟು ಸರಿಯಾದ ವಾರ್ಷಿಕ ಆದಾಯದ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ."
+      },
+      "format": "currency"
+    },
+    {
+      "id": "institution_name",
+      "label_en": "College / Institution Name",
+      "label_kn": "ಕಾಲೇಜು / ಸಂಸ್ಥೆಯ ಹೆಸರು",
+      "question_en": "Which college or institution do you study at?",
+      "question_kn": "ನೀವು ಓದುತ್ತಿರುವ ಕಾಲೇಜು ಅಥವಾ ಸಂಸ್ಥೆಯ ಹೆಸರು ಏನು?",
+      "hint_en": "Say the name of your college or school.",
+      "hint_kn": "ನಿಮ್ಮ ಕಾಲೇಜು ಅಥವಾ ಶಾಲೆಯ ಹೆಸರನ್ನು ಹೇಳಿ.",
+      "placeholder_en": "For example: Government Arts College",
+      "placeholder_kn": "ಉದಾಹರಣೆ: ಸರ್ಕಾರಿ ಕಲಾ ಕಾಲೇಜು",
+      "type": "text",
+      "options": [],
+      "validation": {
+        "required": true,
+        "min_length": 2,
+        "max_length": 200,
+        "error_en": "Please enter your college or institution name.",
+        "error_kn": "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕಾಲೇಜು ಅಥವಾ ಸಂಸ್ಥೆಯ ಹೆಸರನ್ನು ನಮೂದಿಸಿ."
+      }
+    },
+    {
+      "id": "course_year",
+      "label_en": "Course & Year",
+      "label_kn": "ಕೋರ್ಸ್ ಮತ್ತು ವರ್ಷ",
+      "question_en": "What course and year are you studying?",
+      "question_kn": "ನೀವು ಯಾವ ಕೋರ್ಸ್ ಮತ್ತು ಎಷ್ಟನೇ ವರ್ಷ ಓದುತ್ತಿದ್ದೀರಿ?",
+      "hint_en": "For example: B.Sc Computer Science, 2nd year.",
+      "hint_kn": "ಉದಾಹರಣೆ: ಬಿ.ಎಸ್ಸಿ ಕಂಪ್ಯೂಟರ್ ಸೈನ್ಸ್, 2ನೇ ವರ್ಷ.",
+      "placeholder_en": "For example: B.Sc Computer Science, 2nd year",
+      "placeholder_kn": "ಉದಾಹರಣೆ: ಬಿ.ಎಸ್ಸಿ ಕಂಪ್ಯೂಟರ್ ಸೈನ್ಸ್, 2ನೇ ವರ್ಷ",
+      "type": "text",
+      "options": [],
+      "validation": {
+        "required": true,
+        "min_length": 2,
+        "max_length": 120,
+        "error_en": "Please enter your course and year of study.",
+        "error_kn": "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಕೋರ್ಸ್ ಮತ್ತು ವರ್ಷವನ್ನು ನಮೂದಿಸಿ."
+      }
+    },
+    {
+      "id": "residential_address",
+      "label_en": "Residential Address",
+      "label_kn": "ವಾಸಸ್ಥಳದ ವಿಳಾಸ",
+      "question_en": "What is your full residential address?",
+      "question_kn": "ನಿಮ್ಮ ವಾಸಸ್ಥಳದ ಪೂರ್ಣ ವಿಳಾಸ ಏನು?",
+      "hint_en": "Include your house, street, village or area, town and PIN code.",
+      "hint_kn": "ಮನೆ, ರಸ್ತೆ, ಹಳ್ಳಿ ಅಥವಾ ಪ್ರದೇಶ, ಪಟ್ಟಣ ಮತ್ತು ಪಿನ್ ಕೋಡ್ ಸೇರಿಸಿ.",
+      "placeholder_en": "House, street, area, town, PIN code",
+      "placeholder_kn": "ಮನೆ, ರಸ್ತೆ, ಪ್ರದೇಶ, ಪಟ್ಟಣ, ಪಿನ್ ಕೋಡ್",
+      "type": "text",
+      "options": [],
+      "validation": {
+        "required": true,
+        "min_length": 5,
+        "max_length": 300,
+        "error_en": "Please enter your full residential address.",
+        "error_kn": "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪೂರ್ಣ ವಾಸಸ್ಥಳದ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ."
+      }
+    },
+    {
+      "id": "bank_account_number",
+      "label_en": "Bank Account Number",
+      "label_kn": "ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ",
+      "question_en": "What is your bank account number? It has 9 to 18 digits.",
+      "question_kn": "ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ ಏನು? ಅದು 9 ರಿಂದ 18 ಅಂಕಿಗಳಿರುತ್ತದೆ.",
+      "hint_en": "Enter only the account number, with 9 to 18 digits.",
+      "hint_kn": "9 ರಿಂದ 18 ಅಂಕಿಗಳಿರುವ ಖಾತೆ ಸಂಖ್ಯೆಯನ್ನು ಮಾತ್ರ ನಮೂದಿಸಿ.",
+      "placeholder_en": "For example: 1234 5678 9012",
+      "placeholder_kn": "ಉದಾಹರಣೆ: 1234 5678 9012",
+      "type": "number",
+      "options": [],
+      "validation": {
+        "required": true,
+        "pattern": "^\\d{9,18}$",
+        "min_length": 9,
+        "max_length": 18,
+        "error_en": "Please enter a bank account number with 9 to 18 digits.",
+        "error_kn": "ದಯವಿಟ್ಟು 9 ರಿಂದ 18 ಅಂಕಿಗಳಿರುವ ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ."
+      },
+      "format": "digit-groups",
+      "group_size": 4
+    }
+  ]
+}

@@ -17,6 +17,7 @@ const NAV_ITEMS = [
     badge: "2",
     badgeColor: "bg-error-container text-on-error-container",
   },
+  { label: "Consult a Doctor", href: "/consult", icon: "videocam" },
   { label: "Adherence Reports", href: "/adherence", icon: "monitoring" },
   {
     label: "AI Assistant",
